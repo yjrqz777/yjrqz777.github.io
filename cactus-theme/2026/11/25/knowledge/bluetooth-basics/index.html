@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang=zh>
+<head>
+    <!-- so meta -->
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="HandheldFriendly" content="True">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <meta name="description" content="介绍蓝牙频段、经典蓝牙与 BLE 的区别，以及 BLE 连接、GAP、GATT 和配对绑定等基础知识。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="蓝牙基础入门：从经典蓝牙到 BLE 数据通信">
+<meta property="og:url" content="http://example.com/2026/11/25/knowledge/bluetooth-basics/index.html">
+<meta property="og:site_name" content="YJRQZ777">
+<meta property="og:description" content="介绍蓝牙频段、经典蓝牙与 BLE 的区别，以及 BLE 连接、GAP、GATT 和配对绑定等基础知识。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-11-25T01:00:00.000Z">
+<meta property="article:modified_time" content="2026-11-29T10:21:36.959Z">
+<meta property="article:author" content="yjrqz777">
+<meta property="article:tag" content="蓝牙">
+<meta property="article:tag" content="BLE">
+<meta property="article:tag" content="单片机">
+<meta property="article:tag" content="通信协议">
+<meta name="twitter:card" content="summary">
+    
+    
+      
+        
+          <link rel="shortcut icon" href="/cactus-theme/img/star.ico">
+        
+      
+      
+        
+          <link rel="icon" type="image/png" href="/cactus-theme/img/star.ico" sizes="192x192">
+        
+      
+      
+        
+          <link rel="apple-touch-icon" sizes="180x180" href="/cactus-theme/img/star.ico">
+        
+      
+    
+    <!-- title -->
+    <title>蓝牙基础入门：从经典蓝牙到 BLE 数据通信</title>
+    <!-- async scripts -->
+    <!-- Google Analytics -->
+
+
+    <!-- Umami Analytics -->
+
+
+    <!-- styles -->
+    
+<link rel="stylesheet" href="/cactus-theme/css/style.css">
+
+    <!-- persian styles -->
+    
+    <!-- rss -->
+    
+    
+	<!-- mathjax -->
+	
+<meta name="generator" content="Hexo 6.3.0"></head>
+
+<body class="max-width mx-auto px3 ltr">
+    
+      <div id="header-post">
+  <a id="menu-icon" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="menu-icon-tablet" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="top-icon-tablet" href="#" aria-label="顶部" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');" style="display:none;"><i class="fa-solid fa-chevron-up fa-lg"></i></a>
+  <span id="menu">
+    <span id="nav">
+      <ul>
+        <!--
+       --><li><a href="/cactus-theme/">首页</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/about/">关于</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/archives/">归档</a></li><!--
+     --><!--
+       --><li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li><!--
+     -->
+      </ul>
+    </span>
+    <br/>
+    <span id="actions">
+      <ul>
+        
+        <li><a class="icon" aria-label="上一篇" href="/cactus-theme/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/"><i class="fa-solid fa-chevron-left" aria-hidden="true" onmouseover="$('#i-prev').toggle();" onmouseout="$('#i-prev').toggle();"></i></a></li>
+        
+        
+        <li><a class="icon" aria-label="下一篇" href="/cactus-theme/2026/10/12/mt7621-minimal-linux/02-linux-kernel-responsibilities/"><i class="fa-solid fa-chevron-right" aria-hidden="true" onmouseover="$('#i-next').toggle();" onmouseout="$('#i-next').toggle();"></i></a></li>
+        
+        <li><a class="icon" aria-label="返回顶部" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up" aria-hidden="true" onmouseover="$('#i-top').toggle();" onmouseout="$('#i-top').toggle();"></i></a></li>
+        <li><a class="icon" aria-label="分享文章" href="#"><i class="fa-solid fa-share-alt" aria-hidden="true" onmouseover="$('#i-share').toggle();" onmouseout="$('#i-share').toggle();" onclick="$('#share').toggle();return false;"></i></a></li>
+      </ul>
+      <span id="i-prev" class="info" style="display:none;">上一篇</span>
+      <span id="i-next" class="info" style="display:none;">下一篇</span>
+      <span id="i-top" class="info" style="display:none;">返回顶部</span>
+      <span id="i-share" class="info" style="display:none;">分享文章</span>
+    </span>
+    <br/>
+    <div id="share" style="display: none">
+      <ul>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.facebook.com/sharer.php?u=http://example.com/2026/11/25/knowledge/bluetooth-basics/"><i class="fab fa-facebook " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://twitter.com/share?url=http://example.com/2026/11/25/knowledge/bluetooth-basics/&text=蓝牙基础入门：从经典蓝牙到 BLE 数据通信"><i class="fab fa-twitter " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.linkedin.com/shareArticle?url=http://example.com/2026/11/25/knowledge/bluetooth-basics/&title=蓝牙基础入门：从经典蓝牙到 BLE 数据通信"><i class="fab fa-linkedin " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://pinterest.com/pin/create/bookmarklet/?url=http://example.com/2026/11/25/knowledge/bluetooth-basics/&is_video=false&description=蓝牙基础入门：从经典蓝牙到 BLE 数据通信"><i class="fab fa-pinterest " aria-hidden="true"></i></a></li>
+  <li><a class="icon" href="mailto:?subject=蓝牙基础入门：从经典蓝牙到 BLE 数据通信&body=Check out this article: http://example.com/2026/11/25/knowledge/bluetooth-basics/"><i class="fa-solid fa-envelope " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://getpocket.com/save?url=http://example.com/2026/11/25/knowledge/bluetooth-basics/&title=蓝牙基础入门：从经典蓝牙到 BLE 数据通信"><i class="fab fa-get-pocket " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://reddit.com/submit?url=http://example.com/2026/11/25/knowledge/bluetooth-basics/&title=蓝牙基础入门：从经典蓝牙到 BLE 数据通信"><i class="fab fa-reddit " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.stumbleupon.com/submit?url=http://example.com/2026/11/25/knowledge/bluetooth-basics/&title=蓝牙基础入门：从经典蓝牙到 BLE 数据通信"><i class="fab fa-stumbleupon " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://digg.com/submit?url=http://example.com/2026/11/25/knowledge/bluetooth-basics/&title=蓝牙基础入门：从经典蓝牙到 BLE 数据通信"><i class="fab fa-digg " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.tumblr.com/share/link?url=http://example.com/2026/11/25/knowledge/bluetooth-basics/&name=蓝牙基础入门：从经典蓝牙到 BLE 数据通信&description=&lt;p&gt;蓝牙是一种短距离无线通信技术，常用于手机连接耳机、手环、传感器和各类智能设备。对于单片机开发来说，可以先把它理解为：设备之间通过无线链路交换数据。&lt;/p&gt;
+&lt;p&gt;本文从频段、蓝牙分类、连接过程、BLE 角色、GATT 数据交互和安全机制等方面，整理蓝牙入门需要掌握的基础知识。&lt;/p&gt;"><i class="fab fa-tumblr " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://news.ycombinator.com/submitlink?u=http://example.com/2026/11/25/knowledge/bluetooth-basics/&t=蓝牙基础入门：从经典蓝牙到 BLE 数据通信"><i class="fab fa-hacker-news " aria-hidden="true"></i></a></li>
+</ul>
+
+    </div>
+    
+    
+      <div id="toc">
+        <ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81%E8%93%9D%E7%89%99%E5%B7%A5%E4%BD%9C%E5%9C%A8%E4%BB%80%E4%B9%88%E9%A2%91%E6%AE%B5%EF%BC%9F"><span class="toc-number">1.</span> <span class="toc-text">一、蓝牙工作在什么频段？</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E8%93%9D%E7%89%99%E4%B8%8E%E5%B9%B2%E6%89%B0"><span class="toc-number">1.1.</span> <span class="toc-text">1. 蓝牙与干扰</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81%E7%BB%8F%E5%85%B8%E8%93%9D%E7%89%99%E5%92%8C%E4%BD%8E%E5%8A%9F%E8%80%97%E8%93%9D%E7%89%99"><span class="toc-number">2.</span> <span class="toc-text">二、经典蓝牙和低功耗蓝牙</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81%E8%93%9D%E7%89%99%E7%89%88%E6%9C%AC%E6%98%AF%E4%BB%80%E4%B9%88%E6%84%8F%E6%80%9D%EF%BC%9F"><span class="toc-number">3.</span> <span class="toc-text">三、蓝牙版本是什么意思？</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81BLE-%E8%AE%BE%E5%A4%87%E5%A6%82%E4%BD%95%E5%BB%BA%E7%AB%8B%E8%BF%9E%E6%8E%A5%EF%BC%9F"><span class="toc-number">4.</span> <span class="toc-text">四、BLE 设备如何建立连接？</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E8%AE%BE%E5%A4%87%E5%8F%91%E9%80%81%E5%B9%BF%E6%92%AD"><span class="toc-number">4.1.</span> <span class="toc-text">1. 设备发送广播</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E6%89%8B%E6%9C%BA%E6%89%AB%E6%8F%8F%E8%AE%BE%E5%A4%87"><span class="toc-number">4.2.</span> <span class="toc-text">2. 手机扫描设备</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E6%89%8B%E6%9C%BA%E5%8F%91%E8%B5%B7%E8%BF%9E%E6%8E%A5"><span class="toc-number">4.3.</span> <span class="toc-text">3. 手机发起连接</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-%E4%BA%A4%E6%8D%A2%E6%95%B0%E6%8D%AE"><span class="toc-number">4.4.</span> <span class="toc-text">4. 交换数据</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#5-%E6%96%AD%E5%BC%80%E8%BF%9E%E6%8E%A5"><span class="toc-number">4.5.</span> <span class="toc-text">5. 断开连接</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81BLE-%E4%B8%AD%E7%9A%84%E8%A7%92%E8%89%B2%E4%B8%8E-GAP%E3%80%81GATT"><span class="toc-number">5.</span> <span class="toc-text">五、BLE 中的角色与 GAP、GATT</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-Central-%E5%92%8C-Peripheral%EF%BC%9A%E8%BF%9E%E6%8E%A5%E4%B8%AD%E7%9A%84%E8%A7%92%E8%89%B2"><span class="toc-number">5.1.</span> <span class="toc-text">1. Central 和 Peripheral：连接中的角色</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-GATT-Client-%E5%92%8C-GATT-Server%EF%BC%9A%E6%95%B0%E6%8D%AE%E8%AE%BF%E9%97%AE%E4%B8%AD%E7%9A%84%E8%A7%92%E8%89%B2"><span class="toc-number">5.2.</span> <span class="toc-text">2. GATT Client 和 GATT Server：数据访问中的角色</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-GAP-%E5%92%8C-GATT-%E5%88%86%E5%88%AB%E8%B4%9F%E8%B4%A3%E4%BB%80%E4%B9%88%EF%BC%9F"><span class="toc-number">5.3.</span> <span class="toc-text">3. GAP 和 GATT 分别负责什么？</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AD%E3%80%81BLE-%E5%A6%82%E4%BD%95%E7%BB%84%E7%BB%87%E5%92%8C%E8%AE%BF%E9%97%AE%E6%95%B0%E6%8D%AE%EF%BC%9F"><span class="toc-number">6.</span> <span class="toc-text">六、BLE 如何组织和访问数据？</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-Service%EF%BC%9A%E6%9C%8D%E5%8A%A1"><span class="toc-number">6.1.</span> <span class="toc-text">1. Service：服务</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-Characteristic%EF%BC%9A%E7%89%B9%E5%BE%81%E5%80%BC"><span class="toc-number">6.2.</span> <span class="toc-text">2. Characteristic：特征值</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E5%B8%B8%E8%A7%81%E6%93%8D%E4%BD%9C"><span class="toc-number">6.3.</span> <span class="toc-text">3. 常见操作</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%83%E3%80%81%E8%BF%9E%E6%8E%A5%E3%80%81%E9%85%8D%E5%AF%B9%E5%92%8C%E7%BB%91%E5%AE%9A%E7%9A%84%E5%8C%BA%E5%88%AB"><span class="toc-number">7.</span> <span class="toc-text">七、连接、配对和绑定的区别</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E8%BF%9E%E6%8E%A5%EF%BC%88Connection%EF%BC%89"><span class="toc-number">7.1.</span> <span class="toc-text">1. 连接（Connection）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E9%85%8D%E5%AF%B9%EF%BC%88Pairing%EF%BC%89"><span class="toc-number">7.2.</span> <span class="toc-text">2. 配对（Pairing）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E7%BB%91%E5%AE%9A%EF%BC%88Bonding%EF%BC%89"><span class="toc-number">7.3.</span> <span class="toc-text">3. 绑定（Bonding）</span></a></li></ol></li></ol>
+      </div>
+    
+  </span>
+</div>
+
+    
+    <div class="content index py4 ">
+        
+        <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+  <header>
+    
+    <h1 class="posttitle p-name" itemprop="name headline">
+        蓝牙基础入门：从经典蓝牙到 BLE 数据通信
+    </h1>
+
+
+
+    <div class="meta">
+      <span class="author p-author h-card" itemprop="author" itemscope itemtype="http://schema.org/Person">
+        <span class="p-name" itemprop="name">yjrqz777</span>
+      </span>
+      
+    <div class="postdate">
+      
+        <time datetime="2026-11-25T01:00:00.000Z" class="dt-published" itemprop="datePublished">2026-11-25</time>
+        
+      
+    </div>
+
+
+      
+    <div class="article-category">
+        <i class="fa-solid fa-archive"></i>
+        <a class="category-link" href="/cactus-theme/categories/%E5%B5%8C%E5%85%A5%E5%BC%8F%E5%BC%80%E5%8F%91/">嵌入式开发</a>
+    </div>
+
+
+      
+    <div class="article-tag">
+        <i class="fa-solid fa-tag"></i>
+        <a class="p-category" href="/cactus-theme/tags/BLE/" rel="tag">BLE</a>, <a class="p-category" href="/cactus-theme/tags/%E5%8D%95%E7%89%87%E6%9C%BA/" rel="tag">单片机</a>, <a class="p-category" href="/cactus-theme/tags/%E8%93%9D%E7%89%99/" rel="tag">蓝牙</a>, <a class="p-category" href="/cactus-theme/tags/%E9%80%9A%E4%BF%A1%E5%8D%8F%E8%AE%AE/" rel="tag">通信协议</a>
+    </div>
+
+
+    </div>
+  </header>
+  
+
+  <div class="content e-content" itemprop="articleBody">
+    <p>蓝牙是一种短距离无线通信技术，常用于手机连接耳机、手环、传感器和各类智能设备。对于单片机开发来说，可以先把它理解为：设备之间通过无线链路交换数据。</p>
+<p>本文从频段、蓝牙分类、连接过程、BLE 角色、GATT 数据交互和安全机制等方面，整理蓝牙入门需要掌握的基础知识。</p>
+<span id="more"></span>
+
+<h2 id="一、蓝牙工作在什么频段？"><a href="#一、蓝牙工作在什么频段？" class="headerlink" title="一、蓝牙工作在什么频段？"></a>一、蓝牙工作在什么频段？</h2><p>蓝牙工作在 <strong>2.4 GHz ISM 频段</strong>。ISM 的全称是 <strong>Industrial, Scientific and Medical</strong>，即工业、科学和医疗频段。</p>
+<p>除了蓝牙，一些 Wi-Fi 和无线鼠标、键盘也使用 2.4 GHz 附近的频段。不过，<strong>工作频段相同不代表通信协议相同</strong>。不同协议的设备不能仅凭频段相近就直接通信。</p>
+<h3 id="1-蓝牙与干扰"><a href="#1-蓝牙与干扰" class="headerlink" title="1. 蓝牙与干扰"></a>1. 蓝牙与干扰</h3><p>附近存在大量 2.4 GHz 无线设备，或者有金属遮挡、墙体阻挡时，蓝牙通信可能受到影响，出现连接不稳定、传输速度下降或声音断续等情况。</p>
+<p>蓝牙通过跳频等机制降低干扰的影响。简单理解，就是通信过程中按照一定规则切换频率，避免长时间使用受干扰的频点。</p>
+<h2 id="二、经典蓝牙和低功耗蓝牙"><a href="#二、经典蓝牙和低功耗蓝牙" class="headerlink" title="二、经典蓝牙和低功耗蓝牙"></a>二、经典蓝牙和低功耗蓝牙</h2><p>蓝牙常分为<strong>经典蓝牙</strong>和<strong>低功耗蓝牙</strong>两类。</p>
+<table>
+<thead>
+<tr>
+<th>对比项</th>
+<th>经典蓝牙</th>
+<th>低功耗蓝牙</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>英文</td>
+<td>Bluetooth Classic</td>
+<td>Bluetooth Low Energy（BLE）</td>
+</tr>
+<tr>
+<td>常见技术名称</td>
+<td>BR&#x2F;EDR</td>
+<td>LE</td>
+</tr>
+<tr>
+<td>主要特点</td>
+<td>支持传统音频及多种数据通信应用</td>
+<td>侧重低功耗，也支持多种数据通信应用</td>
+</tr>
+<tr>
+<td>常见设备</td>
+<td>传统蓝牙耳机、音箱、部分串口模块</td>
+<td>手环、传感器、智能锁、物联网设备</td>
+</tr>
+<tr>
+<td>常见数据交互方式</td>
+<td>取决于设备使用的具体配置文件</td>
+<td>常通过 GATT 服务读写数据</td>
+</tr>
+</tbody></table>
+<p>其中：</p>
+<ul>
+<li><strong>BR</strong>：Basic Rate，基本速率。</li>
+<li><strong>EDR</strong>：Enhanced Data Rate，增强数据速率。</li>
+<li><strong>LE</strong>：Low Energy，低功耗。</li>
+<li><strong>BLE</strong>：Bluetooth Low Energy，低功耗蓝牙。</li>
+</ul>
+<p>需要注意：</p>
+<ol>
+<li><strong>BLE 不代表只能传输很少的数据。</strong>实际传输能力受芯片、手机、连接参数及应用设计等因素影响。</li>
+<li><strong>BLE 也可以用于音频。</strong>例如 LE Audio 是基于低功耗蓝牙的音频技术，与传统经典蓝牙音频采用不同的技术方案。</li>
+<li>两类技术需要设备和应用提供对应支持。仅知道设备“有蓝牙”，不能直接判断它支持哪一种通信方式。</li>
+</ol>
+<p>如果是手机连接传感器、控制单片机设备，BLE 是常见选择。</p>
+<h2 id="三、蓝牙版本是什么意思？"><a href="#三、蓝牙版本是什么意思？" class="headerlink" title="三、蓝牙版本是什么意思？"></a>三、蓝牙版本是什么意思？</h2><p>蓝牙 4.0、4.2、5.0、5.2 等表示蓝牙规范的不同版本。随着规范更新，蓝牙陆续增加或完善通信能力、安全机制及其他功能。</p>
+<p>其中：</p>
+<ul>
+<li><strong>蓝牙 4.0</strong>：引入低功耗蓝牙 BLE。</li>
+<li><strong>蓝牙 5.0 及后续版本</strong>：继续扩展 BLE 的能力，并引入或完善更多功能。</li>
+</ul>
+<p>需要注意，<strong>设备标称支持某个蓝牙版本，并不代表它支持该版本的全部可选功能</strong>。</p>
+<p>例如，模块标称蓝牙 5.x，不能仅凭版本号判断它一定支持某种远距离模式，也不能断定实际速度一定高于其他设备。选型时应结合芯片和模块手册，确认具体功能。</p>
+<h2 id="四、BLE-设备如何建立连接？"><a href="#四、BLE-设备如何建立连接？" class="headerlink" title="四、BLE 设备如何建立连接？"></a>四、BLE 设备如何建立连接？</h2><p>以手机连接一个 BLE 温度传感器为例，常见流程如下。</p>
+<h3 id="1-设备发送广播"><a href="#1-设备发送广播" class="headerlink" title="1. 设备发送广播"></a>1. 设备发送广播</h3><p>温度传感器上电后，可以周期性发送<strong>广播包</strong>，向附近设备表明自己的存在。</p>
+<p>广播数据中可以包含设备名称、服务标识或少量自定义数据。具体包含什么，由设备开发者决定。</p>
+<h3 id="2-手机扫描设备"><a href="#2-手机扫描设备" class="headerlink" title="2. 手机扫描设备"></a>2. 手机扫描设备</h3><p>手机扫描附近的 BLE 广播，并在 App 中显示发现的设备。</p>
+<h3 id="3-手机发起连接"><a href="#3-手机发起连接" class="headerlink" title="3. 手机发起连接"></a>3. 手机发起连接</h3><p>用户选择目标设备后，手机发起连接。如果连接建立成功，双方即可进行后续交互。</p>
+<h3 id="4-交换数据"><a href="#4-交换数据" class="headerlink" title="4. 交换数据"></a>4. 交换数据</h3><p>连接成功后，手机可以按设备支持的方式：</p>
+<ul>
+<li>读取当前温度；</li>
+<li>接收设备主动上报的温度；</li>
+<li>发送控制命令；</li>
+<li>读取电量；</li>
+<li>修改设备参数。</li>
+</ul>
+<h3 id="5-断开连接"><a href="#5-断开连接" class="headerlink" title="5. 断开连接"></a>5. 断开连接</h3><p>当设备主动断开、超出通信范围或连接超时时，连接结束。设备之后可以根据自身设计重新发送广播，等待下一次连接。</p>
+<p>上述流程是 BLE 的一种常见用法。<strong>设备也可以通过广播携带少量数据，扫描方无需先建立连接即可接收</strong>；是否使用连接取决于具体应用。</p>
+<h2 id="五、BLE-中的角色与-GAP、GATT"><a href="#五、BLE-中的角色与-GAP、GATT" class="headerlink" title="五、BLE 中的角色与 GAP、GATT"></a>五、BLE 中的角色与 GAP、GATT</h2><p>BLE 中经常会看到 Central、Peripheral、Client 和 Server。这两组角色分别描述不同的事情。</p>
+<h3 id="1-Central-和-Peripheral：连接中的角色"><a href="#1-Central-和-Peripheral：连接中的角色" class="headerlink" title="1. Central 和 Peripheral：连接中的角色"></a>1. Central 和 Peripheral：连接中的角色</h3><table>
+<thead>
+<tr>
+<th>角色</th>
+<th>中文</th>
+<th>典型职责</th>
+<th>常见例子</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Central</td>
+<td>中心设备</td>
+<td>扫描设备、发起连接</td>
+<td>手机</td>
+</tr>
+<tr>
+<td>Peripheral</td>
+<td>外围设备</td>
+<td>发送可连接广播、等待连接</td>
+<td>传感器、手环</td>
+</tr>
+</tbody></table>
+<p>常见的手机控制设备场景中，手机作为 Central，硬件设备作为 Peripheral。但这并不是固定分配，具体角色取决于设备能力和应用设计。</p>
+<h3 id="2-GATT-Client-和-GATT-Server：数据访问中的角色"><a href="#2-GATT-Client-和-GATT-Server：数据访问中的角色" class="headerlink" title="2. GATT Client 和 GATT Server：数据访问中的角色"></a>2. GATT Client 和 GATT Server：数据访问中的角色</h3><table>
+<thead>
+<tr>
+<th>角色</th>
+<th>中文</th>
+<th>典型职责</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>GATT Client</td>
+<td>GATT 客户端</td>
+<td>发现服务，并发起读取、写入等操作</td>
+</tr>
+<tr>
+<td>GATT Server</td>
+<td>GATT 服务端</td>
+<td>提供服务和特征值，响应访问请求，按配置发送通知等</td>
+</tr>
+</tbody></table>
+<p>例如，温度传感器提供温度数据，通常是 GATT Server；手机读取温度，通常是 GATT Client。</p>
+<p>一个常见组合是：</p>
+<table>
+<thead>
+<tr>
+<th>设备</th>
+<th>连接角色</th>
+<th>数据访问角色</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>手机</td>
+<td>Central</td>
+<td>GATT Client</td>
+</tr>
+<tr>
+<td>传感器</td>
+<td>Peripheral</td>
+<td>GATT Server</td>
+</tr>
+</tbody></table>
+<p>这两组角色描述的是不同层面的职责，<strong>不能简单等同</strong>；一个设备在具备相应支持时，也可以根据应用设计承担不同角色。</p>
+<h3 id="3-GAP-和-GATT-分别负责什么？"><a href="#3-GAP-和-GATT-分别负责什么？" class="headerlink" title="3. GAP 和 GATT 分别负责什么？"></a>3. GAP 和 GATT 分别负责什么？</h3><ul>
+<li><strong>GAP</strong>：Generic Access Profile，通用访问规范。它涉及设备发现、广播、扫描、连接角色，以及连接与安全相关过程。</li>
+<li><strong>GATT</strong>：Generic Attribute Profile，通用属性规范。它定义如何组织和访问服务、特征值等数据，以及相关操作。</li>
+</ul>
+<p>以手机连接温度传感器为例：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">GAP 相关过程：传感器广播 → 手机扫描 → 建立连接</span><br><span class="line">GATT 相关过程：发现服务 → 找到特征值 → 读取或接收温度</span><br></pre></td></tr></table></figure>
+
+<p>初学时可以这样记：<strong>GAP 关注设备如何被发现和建立连接；GATT 关注如何组织和访问设备提供的数据。</strong></p>
+<p>这里的划分是为了方便理解：GATT 不是无线电收发硬件；无线数据的实际传输还需要底层协议和射频硬件配合。广播数据也可以在没有 GATT 连接的情况下被接收。</p>
+<h2 id="六、BLE-如何组织和访问数据？"><a href="#六、BLE-如何组织和访问数据？" class="headerlink" title="六、BLE 如何组织和访问数据？"></a>六、BLE 如何组织和访问数据？</h2><p>BLE 应用经常通过 GATT 来组织数据。其常见结构如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">蓝牙设备</span><br><span class="line">└── Service：服务</span><br><span class="line">    ├── Characteristic：特征值</span><br><span class="line">    ├── Characteristic：特征值</span><br><span class="line">    └── Characteristic：特征值</span><br></pre></td></tr></table></figure>
+
+<h3 id="1-Service：服务"><a href="#1-Service：服务" class="headerlink" title="1. Service：服务"></a>1. Service：服务</h3><p>Service 是一组相关功能或数据的集合。一个设备可以提供多个服务，例如：</p>
+<ul>
+<li>电池服务；</li>
+<li>温度测量服务；</li>
+<li>自定义控制服务。</li>
+</ul>
+<h3 id="2-Characteristic：特征值"><a href="#2-Characteristic：特征值" class="headerlink" title="2. Characteristic：特征值"></a>2. Characteristic：特征值</h3><p>Characteristic 是服务下的具体数据或操作入口。例如：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">环境监测服务</span><br><span class="line">├── 温度特征值：读取或上报温度</span><br><span class="line">├── 湿度特征值：读取或上报湿度</span><br><span class="line">└── 控制特征值：接收控制命令</span><br></pre></td></tr></table></figure>
+
+<p>每个服务和特征值通常都有 <strong>UUID</strong>。UUID 的全称是 <strong>Universally Unique Identifier</strong>，即通用唯一标识符，用于标识服务、特征值等类型。</p>
+<h3 id="3-常见操作"><a href="#3-常见操作" class="headerlink" title="3. 常见操作"></a>3. 常见操作</h3><table>
+<thead>
+<tr>
+<th>操作</th>
+<th>数据方向</th>
+<th>作用</th>
+<th>示例</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Read</td>
+<td>Server → Client</td>
+<td>客户端主动读取数据</td>
+<td>手机读取电池电量</td>
+</tr>
+<tr>
+<td>Write</td>
+<td>Client → Server</td>
+<td>客户端写入数据</td>
+<td>手机设置目标转速</td>
+</tr>
+<tr>
+<td>Notify</td>
+<td>Server → Client</td>
+<td>服务端主动通知数据</td>
+<td>设备上报当前温度</td>
+</tr>
+<tr>
+<td>Indicate</td>
+<td>Server → Client</td>
+<td>服务端主动发送数据，并等待客户端的协议层确认</td>
+<td>上报需要确认的信息</td>
+</tr>
+</tbody></table>
+<p>例如，手机控制风扇时，可以通过 Write 写入目标转速；设备可以通过 Notify 上报当前转速。</p>
+<p><strong>能否进行某种操作，取决于特征值的属性、访问权限和设备实现。</strong>使用 Notify 或 Indicate 前，客户端通常还需要先配置订阅。Indicate 的确认表示客户端协议栈已确认接收，并不必然代表应用已经处理完成。</p>
+<h2 id="七、连接、配对和绑定的区别"><a href="#七、连接、配对和绑定的区别" class="headerlink" title="七、连接、配对和绑定的区别"></a>七、连接、配对和绑定的区别</h2><h3 id="1-连接（Connection）"><a href="#1-连接（Connection）" class="headerlink" title="1. 连接（Connection）"></a>1. 连接（Connection）</h3><p>连接是设备之间建立通信链路。连接成功后，双方可以按照支持的协议交互。</p>
+<p><strong>连接不一定要求先配对。</strong>例如，有些 BLE 设备允许手机直接连接并读取未受保护的数据。</p>
+<h3 id="2-配对（Pairing）"><a href="#2-配对（Pairing）" class="headerlink" title="2. 配对（Pairing）"></a>2. 配对（Pairing）</h3><p>配对是设备建立安全关系并生成或协商安全密钥的过程。根据设备能力和安全方式，配对时可能要求输入 PIN、确认数字，也可能无需用户手动输入。</p>
+<p><strong>PIN</strong> 的全称是 <strong>Personal Identification Number</strong>，即个人识别码。</p>
+<p>不同配对方式提供的安全保护并不完全相同；没有用户交互的配对方式不应简单理解为一定能防止中间人攻击。</p>
+<h3 id="3-绑定（Bonding）"><a href="#3-绑定（Bonding）" class="headerlink" title="3. 绑定（Bonding）"></a>3. 绑定（Bonding）</h3><p>绑定是将配对产生的相关密钥信息保存下来，方便设备之后重新连接时使用。</p>
+<table>
+<thead>
+<tr>
+<th>概念</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>连接</td>
+<td>建立当前通信链路</td>
+</tr>
+<tr>
+<td>配对</td>
+<td>建立安全关系并生成或协商密钥</td>
+</tr>
+<tr>
+<td>绑定</td>
+<td>保存相关密钥信息，供后续连接使用</td>
+</tr>
+</tbody></table>
+<p>配对不一定意味着设备一定保存密钥；实际过程及界面提示取决于设备和系统的实现。</p>
+
+  </div>
+</article>
+
+
+
+        
+          <div id="footer-post-container">
+  <div id="footer-post">
+
+    <div id="nav-footer" style="display: none">
+      <ul>
+        
+          <li><a href="/cactus-theme/">首页</a></li>
+        
+          <li><a href="/cactus-theme/about/">关于</a></li>
+        
+          <li><a href="/cactus-theme/archives/">归档</a></li>
+        
+          <li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li>
+        
+      </ul>
+    </div>
+
+    
+    
+      <div id="toc-footer" style="display: none">
+        <ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81%E8%93%9D%E7%89%99%E5%B7%A5%E4%BD%9C%E5%9C%A8%E4%BB%80%E4%B9%88%E9%A2%91%E6%AE%B5%EF%BC%9F"><span class="toc-number">1.</span> <span class="toc-text">一、蓝牙工作在什么频段？</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E8%93%9D%E7%89%99%E4%B8%8E%E5%B9%B2%E6%89%B0"><span class="toc-number">1.1.</span> <span class="toc-text">1. 蓝牙与干扰</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81%E7%BB%8F%E5%85%B8%E8%93%9D%E7%89%99%E5%92%8C%E4%BD%8E%E5%8A%9F%E8%80%97%E8%93%9D%E7%89%99"><span class="toc-number">2.</span> <span class="toc-text">二、经典蓝牙和低功耗蓝牙</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81%E8%93%9D%E7%89%99%E7%89%88%E6%9C%AC%E6%98%AF%E4%BB%80%E4%B9%88%E6%84%8F%E6%80%9D%EF%BC%9F"><span class="toc-number">3.</span> <span class="toc-text">三、蓝牙版本是什么意思？</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81BLE-%E8%AE%BE%E5%A4%87%E5%A6%82%E4%BD%95%E5%BB%BA%E7%AB%8B%E8%BF%9E%E6%8E%A5%EF%BC%9F"><span class="toc-number">4.</span> <span class="toc-text">四、BLE 设备如何建立连接？</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E8%AE%BE%E5%A4%87%E5%8F%91%E9%80%81%E5%B9%BF%E6%92%AD"><span class="toc-number">4.1.</span> <span class="toc-text">1. 设备发送广播</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E6%89%8B%E6%9C%BA%E6%89%AB%E6%8F%8F%E8%AE%BE%E5%A4%87"><span class="toc-number">4.2.</span> <span class="toc-text">2. 手机扫描设备</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E6%89%8B%E6%9C%BA%E5%8F%91%E8%B5%B7%E8%BF%9E%E6%8E%A5"><span class="toc-number">4.3.</span> <span class="toc-text">3. 手机发起连接</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-%E4%BA%A4%E6%8D%A2%E6%95%B0%E6%8D%AE"><span class="toc-number">4.4.</span> <span class="toc-text">4. 交换数据</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#5-%E6%96%AD%E5%BC%80%E8%BF%9E%E6%8E%A5"><span class="toc-number">4.5.</span> <span class="toc-text">5. 断开连接</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81BLE-%E4%B8%AD%E7%9A%84%E8%A7%92%E8%89%B2%E4%B8%8E-GAP%E3%80%81GATT"><span class="toc-number">5.</span> <span class="toc-text">五、BLE 中的角色与 GAP、GATT</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-Central-%E5%92%8C-Peripheral%EF%BC%9A%E8%BF%9E%E6%8E%A5%E4%B8%AD%E7%9A%84%E8%A7%92%E8%89%B2"><span class="toc-number">5.1.</span> <span class="toc-text">1. Central 和 Peripheral：连接中的角色</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-GATT-Client-%E5%92%8C-GATT-Server%EF%BC%9A%E6%95%B0%E6%8D%AE%E8%AE%BF%E9%97%AE%E4%B8%AD%E7%9A%84%E8%A7%92%E8%89%B2"><span class="toc-number">5.2.</span> <span class="toc-text">2. GATT Client 和 GATT Server：数据访问中的角色</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-GAP-%E5%92%8C-GATT-%E5%88%86%E5%88%AB%E8%B4%9F%E8%B4%A3%E4%BB%80%E4%B9%88%EF%BC%9F"><span class="toc-number">5.3.</span> <span class="toc-text">3. GAP 和 GATT 分别负责什么？</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AD%E3%80%81BLE-%E5%A6%82%E4%BD%95%E7%BB%84%E7%BB%87%E5%92%8C%E8%AE%BF%E9%97%AE%E6%95%B0%E6%8D%AE%EF%BC%9F"><span class="toc-number">6.</span> <span class="toc-text">六、BLE 如何组织和访问数据？</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-Service%EF%BC%9A%E6%9C%8D%E5%8A%A1"><span class="toc-number">6.1.</span> <span class="toc-text">1. Service：服务</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-Characteristic%EF%BC%9A%E7%89%B9%E5%BE%81%E5%80%BC"><span class="toc-number">6.2.</span> <span class="toc-text">2. Characteristic：特征值</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E5%B8%B8%E8%A7%81%E6%93%8D%E4%BD%9C"><span class="toc-number">6.3.</span> <span class="toc-text">3. 常见操作</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%83%E3%80%81%E8%BF%9E%E6%8E%A5%E3%80%81%E9%85%8D%E5%AF%B9%E5%92%8C%E7%BB%91%E5%AE%9A%E7%9A%84%E5%8C%BA%E5%88%AB"><span class="toc-number">7.</span> <span class="toc-text">七、连接、配对和绑定的区别</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E8%BF%9E%E6%8E%A5%EF%BC%88Connection%EF%BC%89"><span class="toc-number">7.1.</span> <span class="toc-text">1. 连接（Connection）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E9%85%8D%E5%AF%B9%EF%BC%88Pairing%EF%BC%89"><span class="toc-number">7.2.</span> <span class="toc-text">2. 配对（Pairing）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E7%BB%91%E5%AE%9A%EF%BC%88Bonding%EF%BC%89"><span class="toc-number">7.3.</span> <span class="toc-text">3. 绑定（Bonding）</span></a></li></ol></li></ol>
+      </div>
+    
+
+    <div id="share-footer" style="display: none">
+      <ul>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.facebook.com/sharer.php?u=http://example.com/2026/11/25/knowledge/bluetooth-basics/"><i class="fab fa-facebook fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://twitter.com/share?url=http://example.com/2026/11/25/knowledge/bluetooth-basics/&text=蓝牙基础入门：从经典蓝牙到 BLE 数据通信"><i class="fab fa-twitter fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.linkedin.com/shareArticle?url=http://example.com/2026/11/25/knowledge/bluetooth-basics/&title=蓝牙基础入门：从经典蓝牙到 BLE 数据通信"><i class="fab fa-linkedin fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://pinterest.com/pin/create/bookmarklet/?url=http://example.com/2026/11/25/knowledge/bluetooth-basics/&is_video=false&description=蓝牙基础入门：从经典蓝牙到 BLE 数据通信"><i class="fab fa-pinterest fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" href="mailto:?subject=蓝牙基础入门：从经典蓝牙到 BLE 数据通信&body=Check out this article: http://example.com/2026/11/25/knowledge/bluetooth-basics/"><i class="fa-solid fa-envelope fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://getpocket.com/save?url=http://example.com/2026/11/25/knowledge/bluetooth-basics/&title=蓝牙基础入门：从经典蓝牙到 BLE 数据通信"><i class="fab fa-get-pocket fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://reddit.com/submit?url=http://example.com/2026/11/25/knowledge/bluetooth-basics/&title=蓝牙基础入门：从经典蓝牙到 BLE 数据通信"><i class="fab fa-reddit fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.stumbleupon.com/submit?url=http://example.com/2026/11/25/knowledge/bluetooth-basics/&title=蓝牙基础入门：从经典蓝牙到 BLE 数据通信"><i class="fab fa-stumbleupon fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://digg.com/submit?url=http://example.com/2026/11/25/knowledge/bluetooth-basics/&title=蓝牙基础入门：从经典蓝牙到 BLE 数据通信"><i class="fab fa-digg fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.tumblr.com/share/link?url=http://example.com/2026/11/25/knowledge/bluetooth-basics/&name=蓝牙基础入门：从经典蓝牙到 BLE 数据通信&description=&lt;p&gt;蓝牙是一种短距离无线通信技术，常用于手机连接耳机、手环、传感器和各类智能设备。对于单片机开发来说，可以先把它理解为：设备之间通过无线链路交换数据。&lt;/p&gt;
+&lt;p&gt;本文从频段、蓝牙分类、连接过程、BLE 角色、GATT 数据交互和安全机制等方面，整理蓝牙入门需要掌握的基础知识。&lt;/p&gt;"><i class="fab fa-tumblr fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://news.ycombinator.com/submitlink?u=http://example.com/2026/11/25/knowledge/bluetooth-basics/&t=蓝牙基础入门：从经典蓝牙到 BLE 数据通信"><i class="fab fa-hacker-news fa-lg" aria-hidden="true"></i></a></li>
+</ul>
+
+    </div>
+
+    <div id="actions-footer">
+        <a id="menu" class="icon" href="#" onclick="$('#nav-footer').toggle();return false;"><i class="fa-solid fa-bars fa-lg" aria-hidden="true"></i> 菜单</a>
+        
+          <a id="toc" class="icon" href="#" onclick="$('#toc-footer').toggle();return false;"><i class="fa-solid fa-list fa-lg" aria-hidden="true"></i> 目录</a>
+        
+        <a id="share" class="icon" href="#" onclick="$('#share-footer').toggle();return false;"><i class="fa-solid fa-share-alt fa-lg" aria-hidden="true"></i> 分享</a>
+        <a id="top" style="display:none" class="icon" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up fa-lg" aria-hidden="true"></i> 返回顶部</a>
+    </div>
+
+  </div>
+</div>
+
+        
+        <footer id="footer">
+  <div class="footer-left">
+    Copyright &copy;
+    
+    
+    2016-2026
+    yjrqz777
+  </div>
+  <div class="footer-right">
+    <nav>
+      <ul>
+        <!--
+       --><li><a href="/cactus-theme/">首页</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/about/">关于</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/archives/">归档</a></li><!--
+     --><!--
+       --><li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li><!--
+     -->
+      </ul>
+    </nav>
+  </div>
+</footer>
+
+    </div>
+    <!-- styles -->
+
+
+
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" onload="this.onload=null;this.rel='stylesheet'"/>
+
+
+    <!-- jquery -->
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous"></script>
+
+
+
+
+<!-- clipboard -->
+
+  
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/clipboard.js/2.0.7/clipboard.min.js" crossorigin="anonymous"></script>
+  
+  <script type="text/javascript">
+  $(function() {
+    // copy-btn HTML
+    var btn = "<span class=\"btn-copy tooltipped tooltipped-sw\" aria-label=\"复制到粘贴板！\">";
+    btn += '<i class="fa-regular fa-clone"></i>';
+    btn += '</span>';
+    // mount it!
+    $(".highlight table").before(btn);
+    var clip = new ClipboardJS('.btn-copy', {
+      text: function(trigger) {
+        return Array.from(trigger.nextElementSibling.querySelectorAll('.code')).reduce((str,it)=>str+it.innerText+'\n','')
+      }
+    });
+    clip.on('success', function(e) {
+      e.trigger.setAttribute('aria-label', "复制成功！");
+      e.clearSelection();
+    })
+  })
+  </script>
+
+
+<script src="/cactus-theme/js/main.js"></script>
+
+<!-- search -->
+
+<!-- Baidu Analytics -->
+
+<!-- Cloudflare Analytics -->
+
+<!-- Disqus Comments -->
+
+<!-- utterances Comments -->
+
+
+<!-- hexo injector body_end start --><script type="text/javascript">
+  (function () {
+    var nodes = document.querySelectorAll('pre.mermaid');
+    if (!nodes.length || window.__hexoMermaidLoaded) return;
+
+    window.__hexoMermaidLoaded = true;
+
+    function renderMermaid () {
+      if (!window.mermaid) return;
+
+      window.mermaid.initialize({"startOnLoad":false,"theme":"default"});
+
+      if (typeof window.mermaid.run === 'function') {
+        window.mermaid.run({ nodes: Array.prototype.slice.call(nodes) });
+      } else if (typeof window.mermaid.init === 'function') {
+        window.mermaid.init(undefined, nodes);
+      }
+    }
+
+    if (window.mermaid) {
+      renderMermaid();
+      return;
+    }
+
+    var script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/mermaid@9.4.3/dist/mermaid.min.js';
+    script.onload = renderMermaid;
+    document.head.appendChild(script);
+  })();
+</script><!-- hexo injector body_end end --></body>
+</html>

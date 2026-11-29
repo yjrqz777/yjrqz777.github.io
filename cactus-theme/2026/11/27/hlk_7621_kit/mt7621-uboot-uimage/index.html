@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang=zh>
+<head>
+    <!-- so meta -->
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="HandheldFriendly" content="True">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <meta name="description" content="以 HLK-7621A（MT7621）为例，拆开 legacy uImage 的 64 字节头，讲清 load 与 entry 两个地址的来历、lzma-loader 的自搬运过程、U-Boot 固定读 4 MiB 的由来，以及 OpenWrt 如何用 mtdsplit 把内核和 squashfs 分开放来绕开这个限制。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的">
+<meta property="og:url" content="http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/index.html">
+<meta property="og:site_name" content="YJRQZ777">
+<meta property="og:description" content="以 HLK-7621A（MT7621）为例，拆开 legacy uImage 的 64 字节头，讲清 load 与 entry 两个地址的来历、lzma-loader 的自搬运过程、U-Boot 固定读 4 MiB 的由来，以及 OpenWrt 如何用 mtdsplit 把内核和 squashfs 分开放来绕开这个限制。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-11-27T07:45:46.000Z">
+<meta property="article:modified_time" content="2026-11-29T10:21:36.958Z">
+<meta property="article:author" content="yjrqz777">
+<meta property="article:tag" content="嵌入式Linux">
+<meta property="article:tag" content="MT7621">
+<meta property="article:tag" content="initramfs">
+<meta property="article:tag" content="OpenWrt">
+<meta property="article:tag" content="U-Boot">
+<meta property="article:tag" content="uImage">
+<meta property="article:tag" content="启动流程">
+<meta name="twitter:card" content="summary">
+    
+    
+      
+        
+          <link rel="shortcut icon" href="/cactus-theme/img/star.ico">
+        
+      
+      
+        
+          <link rel="icon" type="image/png" href="/cactus-theme/img/star.ico" sizes="192x192">
+        
+      
+      
+        
+          <link rel="apple-touch-icon" sizes="180x180" href="/cactus-theme/img/star.ico">
+        
+      
+    
+    <!-- title -->
+    <title>MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的</title>
+    <!-- async scripts -->
+    <!-- Google Analytics -->
+
+
+    <!-- Umami Analytics -->
+
+
+    <!-- styles -->
+    
+<link rel="stylesheet" href="/cactus-theme/css/style.css">
+
+    <!-- persian styles -->
+    
+    <!-- rss -->
+    
+    
+	<!-- mathjax -->
+	
+<meta name="generator" content="Hexo 6.3.0"></head>
+
+<body class="max-width mx-auto px3 ltr">
+    
+      <div id="header-post">
+  <a id="menu-icon" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="menu-icon-tablet" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="top-icon-tablet" href="#" aria-label="顶部" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');" style="display:none;"><i class="fa-solid fa-chevron-up fa-lg"></i></a>
+  <span id="menu">
+    <span id="nav">
+      <ul>
+        <!--
+       --><li><a href="/cactus-theme/">首页</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/about/">关于</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/archives/">归档</a></li><!--
+     --><!--
+       --><li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li><!--
+     -->
+      </ul>
+    </span>
+    <br/>
+    <span id="actions">
+      <ul>
+        
+        <li><a class="icon" aria-label="上一篇" href="/cactus-theme/2026/11/27/hlk_7621_kit/mt7621-linux-lite-squashfs/"><i class="fa-solid fa-chevron-left" aria-hidden="true" onmouseover="$('#i-prev').toggle();" onmouseout="$('#i-prev').toggle();"></i></a></li>
+        
+        
+        <li><a class="icon" aria-label="下一篇" href="/cactus-theme/2026/11/25/knowledge/bluetooth-basics/"><i class="fa-solid fa-chevron-right" aria-hidden="true" onmouseover="$('#i-next').toggle();" onmouseout="$('#i-next').toggle();"></i></a></li>
+        
+        <li><a class="icon" aria-label="返回顶部" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up" aria-hidden="true" onmouseover="$('#i-top').toggle();" onmouseout="$('#i-top').toggle();"></i></a></li>
+        <li><a class="icon" aria-label="分享文章" href="#"><i class="fa-solid fa-share-alt" aria-hidden="true" onmouseover="$('#i-share').toggle();" onmouseout="$('#i-share').toggle();" onclick="$('#share').toggle();return false;"></i></a></li>
+      </ul>
+      <span id="i-prev" class="info" style="display:none;">上一篇</span>
+      <span id="i-next" class="info" style="display:none;">下一篇</span>
+      <span id="i-top" class="info" style="display:none;">返回顶部</span>
+      <span id="i-share" class="info" style="display:none;">分享文章</span>
+    </span>
+    <br/>
+    <div id="share" style="display: none">
+      <ul>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.facebook.com/sharer.php?u=http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/"><i class="fab fa-facebook " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://twitter.com/share?url=http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/&text=MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的"><i class="fab fa-twitter " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.linkedin.com/shareArticle?url=http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/&title=MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的"><i class="fab fa-linkedin " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://pinterest.com/pin/create/bookmarklet/?url=http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/&is_video=false&description=MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的"><i class="fab fa-pinterest " aria-hidden="true"></i></a></li>
+  <li><a class="icon" href="mailto:?subject=MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的&body=Check out this article: http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/"><i class="fa-solid fa-envelope " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://getpocket.com/save?url=http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/&title=MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的"><i class="fab fa-get-pocket " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://reddit.com/submit?url=http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/&title=MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的"><i class="fab fa-reddit " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.stumbleupon.com/submit?url=http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/&title=MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的"><i class="fab fa-stumbleupon " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://digg.com/submit?url=http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/&title=MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的"><i class="fab fa-digg " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.tumblr.com/share/link?url=http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/&name=MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的&description="><i class="fab fa-tumblr " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://news.ycombinator.com/submitlink?u=http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/&t=MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的"><i class="fab fa-hacker-news " aria-hidden="true"></i></a></li>
+</ul>
+
+    </div>
+    
+    
+      <div id="toc">
+        <ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81%E5%85%88%E4%BA%A4%E4%BB%A3%E7%A1%AC%E4%BB%B6%E5%92%8C%E8%83%8C%E6%99%AF"><span class="toc-number">1.</span> <span class="toc-text">一、先交代硬件和背景</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81%E6%95%B4%E6%9D%A1%E5%90%AF%E5%8A%A8%E9%93%BE"><span class="toc-number">2.</span> <span class="toc-text">二、整条启动链</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81uImage-%E5%88%B0%E5%BA%95%E6%98%AF%E4%BB%80%E4%B9%88"><span class="toc-number">3.</span> <span class="toc-text">三、uImage 到底是什么</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%A4%B4%E9%87%8C%E7%9A%84%E5%AD%97%E6%AE%B5"><span class="toc-number">3.1.</span> <span class="toc-text">头里的字段</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#payload-%E9%87%8C%E8%A3%85%E7%9A%84%E6%98%AF%E4%BB%80%E4%B9%88"><span class="toc-number">3.2.</span> <span class="toc-text">payload 里装的是什么</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81load-%E5%92%8C-entry-%E4%B8%BA%E4%BB%80%E4%B9%88%E9%83%BD%E6%98%AF-0x80001000"><span class="toc-number">4.</span> <span class="toc-text">四、load 和 entry 为什么都是 0x80001000</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81%E7%9C%9F%E6%AD%A3%E7%9A%84%E9%82%A3%E4%B8%80%E8%B7%B3"><span class="toc-number">5.</span> <span class="toc-text">五、真正的那一跳</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AD%E3%80%814-MiB-%E6%98%AF%E6%80%8E%E4%B9%88%E5%8F%98%E6%88%90%E7%A1%AC%E9%99%90%E5%88%B6%E7%9A%84"><span class="toc-number">6.</span> <span class="toc-text">六、4 MiB 是怎么变成硬限制的</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%83%E3%80%81OpenWrt-%E6%98%AF%E6%80%8E%E4%B9%88%E7%BB%95%E5%BC%80%E7%9A%84"><span class="toc-number">7.</span> <span class="toc-text">七、OpenWrt 是怎么绕开的</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AB%E3%80%81mtdsplit%EF%BC%9A%E5%86%85%E6%A0%B8%E6%80%8E%E4%B9%88%E7%9F%A5%E9%81%93-rootfs-%E5%9C%A8%E5%93%AA"><span class="toc-number">8.</span> <span class="toc-text">八、mtdsplit：内核怎么知道 rootfs 在哪</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B9%9D%E3%80%81%E4%B8%A4%E7%A7%8D%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E5%BD%A2%E6%80%81"><span class="toc-number">9.</span> <span class="toc-text">九、两种根文件系统形态</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#initramfs%EF%BC%9A%E8%A3%85%E5%9C%A8%E5%86%85%E5%AD%98%E9%87%8C%E7%9A%84%E7%9B%AE%E5%BD%95%E6%A0%91"><span class="toc-number">9.1.</span> <span class="toc-text">initramfs：装在内存里的目录树</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#squashfs-overlayfs%EF%BC%9A%E8%A3%85%E5%9C%A8-flash-%E4%B8%8A%E7%9A%84"><span class="toc-number">9.2.</span> <span class="toc-text">squashfs + overlayfs：装在 flash 上的</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%8D%81%E3%80%81%E6%9E%84%E5%BB%BA%E4%BA%A7%E7%89%A9%E4%B9%8B%E9%97%B4%E7%9A%84%E5%85%B3%E7%B3%BB"><span class="toc-number">10.</span> <span class="toc-text">十、构建产物之间的关系</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%8D%81%E4%B8%80%E3%80%81%E5%87%A0%E4%B8%AA%E8%B8%A9%E8%BF%87%E7%9A%84%E5%9D%91"><span class="toc-number">11.</span> <span class="toc-text">十一、几个踩过的坑</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%B0%8F%E7%BB%93"><span class="toc-number">12.</span> <span class="toc-text">小结</span></a></li></ol>
+      </div>
+    
+  </span>
+</div>
+
+    
+    <div class="content index py4 ">
+        
+        <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+  <header>
+    
+    <h1 class="posttitle p-name" itemprop="name headline">
+        MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的
+    </h1>
+
+
+
+    <div class="meta">
+      <span class="author p-author h-card" itemprop="author" itemscope itemtype="http://schema.org/Person">
+        <span class="p-name" itemprop="name">yjrqz777</span>
+      </span>
+      
+    <div class="postdate">
+      
+        <time datetime="2026-11-27T07:45:46.000Z" class="dt-published" itemprop="datePublished">2026-11-27</time>
+        
+      
+    </div>
+
+
+      
+    <div class="article-category">
+        <i class="fa-solid fa-archive"></i>
+        <a class="category-link" href="/cactus-theme/categories/%E5%B5%8C%E5%85%A5%E5%BC%8F/">嵌入式</a>
+    </div>
+
+
+      
+    <div class="article-tag">
+        <i class="fa-solid fa-tag"></i>
+        <a class="p-category" href="/cactus-theme/tags/MT7621/" rel="tag">MT7621</a>, <a class="p-category" href="/cactus-theme/tags/OpenWrt/" rel="tag">OpenWrt</a>, <a class="p-category" href="/cactus-theme/tags/U-Boot/" rel="tag">U-Boot</a>, <a class="p-category" href="/cactus-theme/tags/initramfs/" rel="tag">initramfs</a>, <a class="p-category" href="/cactus-theme/tags/uImage/" rel="tag">uImage</a>, <a class="p-category" href="/cactus-theme/tags/%E5%90%AF%E5%8A%A8%E6%B5%81%E7%A8%8B/" rel="tag">启动流程</a>, <a class="p-category" href="/cactus-theme/tags/%E5%B5%8C%E5%85%A5%E5%BC%8FLinux/" rel="tag">嵌入式Linux</a>
+    </div>
+
+
+    </div>
+  </header>
+  
+
+  <div class="content e-content" itemprop="articleBody">
+    <h2 id="一、先交代硬件和背景"><a href="#一、先交代硬件和背景" class="headerlink" title="一、先交代硬件和背景"></a>一、先交代硬件和背景</h2><p>板子是 HLK-7621A EVB：</p>
+<ul>
+<li>SoC：MediaTek MT7621，MIPS32 小端（mipsel 24Kc），四核</li>
+<li>存储：SPI NOR Flash（32 MiB），无 eMMC</li>
+<li>引导：定制 U-Boot 2026.07，<code>CONFIG_LEGACY_IMAGE_FORMAT=y</code>、<code>CONFIG_FIT</code> 关闭，只认传统 uImage</li>
+<li>无线：MT7612E，单射频，挂 PCIe port 2</li>
+</ul>
+<p>身边有两个工程：一个是 OpenWrt 24.10.8（当参考实现看），另一个是自己写的极简系统 <code>linux_lite</code>（静态 BusyBox 加内嵌 initramfs）。</p>
+<p>这套 U-Boot 给的启动入口非常原始，就是环境变量里一行：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">boot_spi=sf probe 0; sf read 0x82000000 0x50000 0x400000; bootm 0x82000000</span><br></pre></td></tr></table></figure>
+
+<p>下面所有讨论都围绕这一行展开。</p>
+<h2 id="二、整条启动链"><a href="#二、整条启动链" class="headerlink" title="二、整条启动链"></a>二、整条启动链</h2><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">U-Boot</span><br><span class="line">  └─ sf read 把 flash 里 4 MiB 搬到 RAM 0x82000000</span><br><span class="line">      └─ bootm 解析 uImage 头，搬到 0x80001000，跳到 entry</span><br><span class="line">          └─ lzma-loader（自搬运到 0x81800000）</span><br><span class="line">              └─ 解压 内核 + DTB 回 0x80001000</span><br><span class="line">                  └─ Linux 内核</span><br><span class="line">                      └─ initramfs 展开成 /（或去挂 squashfs）</span><br><span class="line">                          └─ /init</span><br><span class="line">                              └─ 静态 BusyBox sh</span><br></pre></td></tr></table></figure>
+
+<p>看起来是一条直线，中间其实有三段地址腾挪，后面逐个说。</p>
+<h2 id="三、uImage-到底是什么"><a href="#三、uImage-到底是什么" class="headerlink" title="三、uImage 到底是什么"></a>三、uImage 到底是什么</h2><p>legacy uImage 就是一个 64 字节的头，加上一段原样的数据（payload）。</p>
+<h3 id="头里的字段"><a href="#头里的字段" class="headerlink" title="头里的字段"></a>头里的字段</h3><table>
+<thead>
+<tr>
+<th>偏移</th>
+<th>字段</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0x00</td>
+<td>magic</td>
+<td>固定 <code>0x27051956</code></td>
+</tr>
+<tr>
+<td>0x04</td>
+<td>hcrc</td>
+<td>头自身的 CRC</td>
+</tr>
+<tr>
+<td>0x08</td>
+<td>time</td>
+<td>打包时间戳</td>
+</tr>
+<tr>
+<td>0x0C</td>
+<td>size</td>
+<td>payload 有多大</td>
+</tr>
+<tr>
+<td>0x10</td>
+<td>load</td>
+<td>搬到内存的哪里</td>
+</tr>
+<tr>
+<td>0x14</td>
+<td>entry</td>
+<td>从哪个地址开始执行</td>
+</tr>
+<tr>
+<td>0x18</td>
+<td>dcrc</td>
+<td>payload 的 CRC</td>
+</tr>
+<tr>
+<td>0x1C</td>
+<td>os</td>
+<td>操作系统类型（linux）</td>
+</tr>
+<tr>
+<td>0x1D</td>
+<td>arch</td>
+<td>架构（mips）</td>
+</tr>
+<tr>
+<td>0x1E</td>
+<td>type</td>
+<td>镜像类型（kernel）</td>
+</tr>
+<tr>
+<td>0x1F</td>
+<td>comp</td>
+<td>压缩方式（本板用 none）</td>
+</tr>
+<tr>
+<td>0x20</td>
+<td>name</td>
+<td>32 字节纯文本名字</td>
+</tr>
+</tbody></table>
+<p>这些值全部来自打包命令：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">mkimage -A mips -O linux -T kernel -C none \</span><br><span class="line">        -a 0x80001000 -e 0x80001000 \</span><br><span class="line">        -n <span class="string">&quot;MIPS Linux Lite&quot;</span> -d loader.bin uImage</span><br></pre></td></tr></table></figure>
+
+<p><code>-a</code> 写进 load，<code>-e</code> 写进 entry。</p>
+<h3 id="payload-里装的是什么"><a href="#payload-里装的是什么" class="headerlink" title="payload 里装的是什么"></a>payload 里装的是什么</h3><p>不是裸内核，而是一个自解压的壳子：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">┌──────────────────────────────┐</span><br><span class="line">│ 64 字节 uImage 头             │</span><br><span class="line">├──────────────────────────────┤</span><br><span class="line">│ lzma-loader 的机器码          │  head.S + loader.c + LzmaDecode.c</span><br><span class="line">├──────────────────────────────┤</span><br><span class="line">│ LZMA 压缩数据                 │  = vmlinux.bin + 追加的 DTB</span><br><span class="line">└──────────────────────────────┘</span><br></pre></td></tr></table></figure>
+
+<p>为什么套这么一层：U-Boot 拿到的是 <code>-C none</code>（不压缩），它不会解压。所以压缩和解压的活儿由一个随镜像一起搬进内存的小程序自己干，这就是 lzma-loader 存在的全部理由。</p>
+<p>如果换成 OpenWrt 的正式镜像，payload 里就只有内核，没有 rootfs；而 <code>linux_lite</code> 走的是 initramfs 路线，<code>vmlinux.bin</code> 内部还额外内嵌了一整个 cpio。</p>
+<h2 id="四、load-和-entry-为什么都是-0x80001000"><a href="#四、load-和-entry-为什么都是-0x80001000" class="headerlink" title="四、load 和 entry 为什么都是 0x80001000"></a>四、load 和 entry 为什么都是 0x80001000</h2><p>两个字段含义不同：</p>
+<ul>
+<li><strong>load</strong>：把这个镜像搬到内存的哪个位置</li>
+<li><strong>entry</strong>：搬完之后从哪个地址开始跑</li>
+</ul>
+<p>通常它们不同，因为有些 payload 前面带一段不该执行的头部。这里相同，是因为 payload 是<strong>裸二进制</strong>，第一个字节就是第一条指令。</p>
+<p>那为什么偏偏是 <code>0x80001000</code>？</p>
+<ul>
+<li>MIPS 的 KSEG0 段从 <code>0x80000000</code> 起，直接映射物理地址 0，MT7621 的 DDR 就从物理 0 开始</li>
+<li>内核在编译链接时就把自己定位在 <code>0x80001000</code>，代码里的绝对跳转、全局变量地址都按这个基址算好了</li>
+<li>上游 OpenWrt 给这块 SoC 的取值也是 <code>0x80001000</code></li>
+</ul>
+<p>所以这个数字不是随便挑的，是链接脚本决定的。uImage 头只是把”编译时的决定”抄一份给 U-Boot 看。</p>
+<p>也正因为如此，<strong>内核完全不读这个头</strong>。它不知道自己被打包成 uImage，只知道”我醒来时躺在 0x80001000”。</p>
+<h2 id="五、真正的那一跳"><a href="#五、真正的那一跳" class="headerlink" title="五、真正的那一跳"></a>五、真正的那一跳</h2><p>U-Boot 怎么用这两个字段，看它自己的代码最清楚：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="type">void</span> <span class="title function_">boot_jump_linux</span><span class="params">(<span class="keyword">struct</span> bootm_headers *images)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="keyword">typedef</span> <span class="type">void</span> __noreturn (*<span class="type">kernel_entry_t</span>)(<span class="type">int</span>, ulong, ulong, ulong);</span><br><span class="line">    <span class="type">kernel_entry_t</span> kernel = (<span class="type">kernel_entry_t</span>) images-&gt;ep;</span><br><span class="line">    ...</span><br><span class="line">    kernel(<span class="number">-2</span>, (ulong)images-&gt;ft_addr, <span class="number">0</span>, <span class="number">0</span>);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>就是把头里的 entry 转成函数指针直接调用。搬运那一步同理，payload 从 <code>0x82000040</code>（头后面）被 <code>memmove</code> 到 load 地址。</p>
+<p>完整的三段跳：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line">1. bootm 解析头</span><br><span class="line">   load = 0x80001000，entry = 0x80001000</span><br><span class="line"></span><br><span class="line">2. U-Boot 把 payload 搬到 0x80001000</span><br><span class="line">   刷 cache，跳到 0x80001000</span><br><span class="line"></span><br><span class="line">3. 那里躺着的是 lzma-loader 的 startup</span><br><span class="line">   它链接在 0x81800000，一算 delta 不为零</span><br><span class="line">   把 _code_start 到 _code_end 整段搬到 0x81800000</span><br><span class="line">   刷 cache，跳进 loader_main</span><br><span class="line"></span><br><span class="line">4. loader_main 把 LZMA 数据解压到 0x80001000</span><br><span class="line">   刷 cache，跳过去</span><br><span class="line"></span><br><span class="line">5. 这次 0x80001000 上是真正的内核</span><br></pre></td></tr></table></figure>
+
+<p>第 3 步那段自搬运是 <code>head.S</code> 里的经典技巧：用 <code>bal</code> 取到自己的实际运行地址，和链接地址相减得到偏移，再据此把自己复制到应该在的地方。它让 loader 变成”放到哪都能跑”的代码。</p>
+<p><code>0x81800000</code> 这个位置也有讲究：内核解压后要占用从 <code>0x80001000</code> 往上的一大片，loader 必须躲到那片区域之上，否则会在解压途中被自己正在解出来的数据覆盖。</p>
+<h2 id="六、4-MiB-是怎么变成硬限制的"><a href="#六、4-MiB-是怎么变成硬限制的" class="headerlink" title="六、4 MiB 是怎么变成硬限制的"></a>六、4 MiB 是怎么变成硬限制的</h2><p>回到那一行：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">sf read 0x82000000 0x50000 0x400000</span><br></pre></td></tr></table></figure>
+
+<p><code>sf read</code> 是<strong>盲读</strong>，不读 uImage 头、不看 <code>$&#123;filesize&#125;</code>，长度参数写多少就读多少，这里写死 4 MiB。</p>
+<p>于是：</p>
+<ul>
+<li>镜像小于 4 MiB：前面是真数据，后面是 flash 里原有的内容（多半是 <code>0xFF</code>）。<code>bootm</code> 只用头里的 <code>ih_size</code> 校验和搬运，尾部垃圾不看一眼，完全没问题</li>
+<li>镜像大于 4 MiB：payload 被截断，CRC 校验过不去，报 <code>Bad Data CRC</code></li>
+</ul>
+<p>注意这不是 flash 容量的限制。firmware 分区 <code>0x50000</code> 到 <code>0x2000000</code>，可用 31.5 MiB。真正的限制只有那个写死的长度参数，改环境变量就能放开：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">setenv boot_spi &#x27;sf probe 0; sf read 0x82000000 0x50000 0x800000; bootm 0x82000000&#x27;</span><br><span class="line">saveenv</span><br></pre></td></tr></table></figure>
+
+<p>改环境变量不涉及动 U-Boot 二进制，而且 DTS 里把 <code>u-boot-env</code> 分区标成 <code>read-only</code> 只对 Linux 侧有约束，U-Boot 自己照样能写。</p>
+<h2 id="七、OpenWrt-是怎么绕开的"><a href="#七、OpenWrt-是怎么绕开的" class="headerlink" title="七、OpenWrt 是怎么绕开的"></a>七、OpenWrt 是怎么绕开的</h2><p>OpenWrt 并没有解决 4 MiB，它选择了绕开。</p>
+<p>它的正式镜像是这样拼的：</p>
+<figure class="highlight make"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">IMAGE/sysupgrade.bin := append-kernel | append-rootfs | pad-rootfs | check-size | append-metadata</span><br></pre></td></tr></table></figure>
+
+<p>物理上连续一段，但<strong>开头只有内核</strong>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">0x50000  ┌──────────────────────────┐</span><br><span class="line">         │ 内核 uImage  约 3.3 MiB   │  ← 4 MiB 读窗口正好盖住</span><br><span class="line">0x3A0000 ├──────────────────────────┤</span><br><span class="line">         │ squashfs rootfs 约 5.2 MiB│  ← U-Boot 完全不碰</span><br><span class="line">         └──────────────────────────┘</span><br></pre></td></tr></table></figure>
+
+<p>整个镜像 8.7 MiB，但 <code>bootm</code> 只关心开头那个 uImage，而它只有 3.3 MiB，装得下。</p>
+<p>rootfs 谁来读？内核自己。这就是 mtdsplit 出场的地方。</p>
+<p>另外，OpenWrt 也有 8.4 MiB 的单体 uImage（<code>-initramfs-kernel.bin</code>），同样超过 4 MiB，所以它明确不让这个镜像进 flash，只用于 TFTP 从内存启动。</p>
+<h2 id="八、mtdsplit：内核怎么知道-rootfs-在哪"><a href="#八、mtdsplit：内核怎么知道-rootfs-在哪" class="headerlink" title="八、mtdsplit：内核怎么知道 rootfs 在哪"></a>八、mtdsplit：内核怎么知道 rootfs 在哪</h2><p>三件东西配合：DTS 标记、内核选项、解析器代码。</p>
+<p><strong>DTS 标记分区类型</strong></p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">partition@50000 &#123;</span><br><span class="line">    compatible = &quot;denx,uimage&quot;;</span><br><span class="line">    label = &quot;firmware&quot;;</span><br><span class="line">    reg = &lt;0x50000 0x1fb0000&gt;;</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p><strong>内核打开解析器</strong></p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">CONFIG_MTD_SPLIT_UIMAGE_FW=y</span><br></pre></td></tr></table></figure>
+
+<p><strong>解析器切分</strong></p>
+<p><code>mtdsplit_uimage.c</code> 的逻辑分四步：</p>
+<ol>
+<li>按擦除块步进扫描，找有效头（magic 是 <code>0x27051956</code>、<code>ih_os</code> 是 Linux、<code>ih_type</code> 是 Kernel）</li>
+<li>算出内核长度：<code>64 + ih_size</code></li>
+<li>从内核末尾开始<strong>向后扫描 rootfs 魔数</strong>，认三种：squashfs、jffs2、UBI</li>
+<li>切出 <code>kernel</code> 和 <code>rootfs</code> 两个 mtd</li>
+</ol>
+<p>关键的是第 3 步：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">for</span> (offset = from; offset &lt; limit; offset = mtd_next_eb(mtd, offset)) &#123;</span><br><span class="line">    err = mtd_check_rootfs_magic(mtd, offset, type);</span><br><span class="line">    <span class="keyword">if</span> (err)</span><br><span class="line">        <span class="keyword">continue</span>;</span><br><span class="line">    *ret_offset = offset;</span><br><span class="line">    <span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>第一次就在”内核结尾”处检查，不中则跳到下一个擦除块边界继续。所以内核和 rootfs 之间有没有填充、填充多少，都不影响识别。</p>
+<p>切完还顺手把内核分区大小修正成”到 rootfs 起点为止”，避免留下谁也管不着的空洞：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">rootfs_size  = master-&gt;size - rootfs_offset;</span><br><span class="line">uimage_size  = rootfs_offset - uimage_offset;</span><br></pre></td></tr></table></figure>
+
+<p><strong>再切一刀</strong></p>
+<p>因为 generic 配置里 <code>CONFIG_MTD_SPLIT_SQUASHFS_ROOT=y</code>，<code>mtdsplit_squashfs.c</code> 会接着处理 rootfs 分区：读 squashfs 超级块拿到它的真实长度，向上对齐到擦除块，剩下的空间划成 <code>rootfs_data</code>。</p>
+<p>最终 <code>/proc/mtd</code> 里看到的是：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">mtd0  u-boot</span><br><span class="line">mtd1  u-boot-env</span><br><span class="line">mtd2  factory</span><br><span class="line">mtd3  kernel         uImage + 填充</span><br><span class="line">mtd4  rootfs         squashfs</span><br><span class="line">mtd5  rootfs_data    jffs2，首次启动创建</span><br></pre></td></tr></table></figure>
+
+<p>物理上是一根连续 flash，逻辑上被三级解析器切成互相独立的几块。</p>
+<h2 id="九、两种根文件系统形态"><a href="#九、两种根文件系统形态" class="headerlink" title="九、两种根文件系统形态"></a>九、两种根文件系统形态</h2><p>理解这套机制的另一个关键：根文件系统有两种完全不同的形态。</p>
+<h3 id="initramfs：装在内存里的目录树"><a href="#initramfs：装在内存里的目录树" class="headerlink" title="initramfs：装在内存里的目录树"></a>initramfs：装在内存里的目录树</h3><p>系统的一切打包进内核，开机展开到 RAM：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">rootfs-overlay/ + busybox</span><br><span class="line">        ↓ 生成清单</span><br><span class="line">out/rootfs.list（一行一个条目：路径、模式、属主、来源）</span><br><span class="line">        ↓ gen_init_cpio</span><br><span class="line">out/rootfs.cpio（cpio 归档）</span><br><span class="line">        ↓ 编进内核</span><br><span class="line">vmlinux.bin</span><br></pre></td></tr></table></figure>
+
+<p>几个容易混的点：</p>
+<ul>
+<li><strong>cpio 不是文件系统格式</strong>，它是打包格式，跟 tar 同类。内核拿到之后是在内存里现场建目录树，不存在”挂载 cpio”</li>
+<li><strong><code>rootfs-overlay</code> 不是 overlayfs</strong>，它只是”构建期额外文件来源”目录，里面的文件按原路径铺进 <code>/</code></li>
+<li><strong><code>/</code> 本身是内存的</strong>，读写都行，但断电全丢</li>
+</ul>
+<h3 id="squashfs-overlayfs：装在-flash-上的"><a href="#squashfs-overlayfs：装在-flash-上的" class="headerlink" title="squashfs + overlayfs：装在 flash 上的"></a>squashfs + overlayfs：装在 flash 上的</h3><p>OpenWrt 用的这套，三层叠出来：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">/rom       squashfs，只读，压缩</span><br><span class="line">/overlay   jffs2，可写</span><br><span class="line">/          两者叠加（overlayfs）</span><br></pre></td></tr></table></figure>
+
+<p>你的配置改动写进 <code>/overlay</code>，所以在 flash 上能存住。</p>
+<h2 id="十、构建产物之间的关系"><a href="#十、构建产物之间的关系" class="headerlink" title="十、构建产物之间的关系"></a>十、构建产物之间的关系</h2><p>这是整条链最容易绕晕的地方，其实只有一条主干：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line">busybox ──────┐</span><br><span class="line">overlay 文件 ─┼→ rootfs.cpio ──编进──┐</span><br><span class="line">rootfs.list ──┘                       │</span><br><span class="line">                                      ├→ vmlinux.bin ─┐</span><br><span class="line">board.dts → dtb ──────────────────────┴───────────────┤</span><br><span class="line">                                                      ↓ 拼接</span><br><span class="line">                                              kernel-dtb.bin</span><br><span class="line">                                                      ↓ lzma</span><br><span class="line">                                              kernel-dtb.lzma</span><br><span class="line">                                                      ↓ 塞进 loader</span><br><span class="line">                                                  loader.bin</span><br><span class="line">                                                      ↓ mkimage</span><br><span class="line">                                                   out/uImage</span><br></pre></td></tr></table></figure>
+
+<p>除了 <code>uImage</code>，其余全是半成品。烧进 flash 的只有它，写到 <code>0x50000</code>。</p>
+<h2 id="十一、几个踩过的坑"><a href="#十一、几个踩过的坑" class="headerlink" title="十一、几个踩过的坑"></a>十一、几个踩过的坑</h2><p><strong>工作区换行符</strong></p>
+<p>如果仓库在 Windows 上被 <code>core.autocrlf=true</code> 检出，<code>Makefile</code> 会带 CRLF，在 Linux 或 WSL 下 <code>make</code> 直接报 <code>missing separator</code>；<code>init</code> 脚本的 shebang 也会变成 <code>#!/bin/busybox sh\r</code>，执行失败。</p>
+<p><strong>overlay 文件的权限</strong></p>
+<p>打包清单里，<code>init</code> 和 <code>busybox</code> 是写死 <code>0755</code> 的，而 overlay 里其余文件统一按 <code>0644</code> 收录。往里丢可执行文件后会没有执行位，板上报 <code>Permission denied</code>。而且在 Windows 上设”可执行”完全无效，cpio 只认清单里的数字。</p>
+<p><strong>增量构建不触发</strong></p>
+<p><code>rootfs.list</code> 的依赖只有 busybox 和 <code>init</code>，新加进 overlay 的文件不在依赖里。所以加了文件之后 <code>make</code> 会认为清单是最新的，直接跳过，文件根本进不了镜像，而且没有任何报错。必须先删掉 <code>out/rootfs.list</code> 和 <code>out/rootfs.cpio</code>，或者 <code>make clean</code>。</p>
+<p><strong>内核驱动该编进内核还是编成模块</strong></p>
+<p>极简 initramfs 系统里没有 <code>/lib/modules</code> 那一套，也没有 depmod。驱动编成 <code>=m</code> 会带来四件麻烦事：多个 <code>.ko</code> 要按顺序加载、要生成模块依赖、要有 insmod 工具、模块目录层级得摆对。</p>
+<p>所以 <code>=y</code> 编进内核是更省事的做法：改个配置，重打镜像，开机自动 probe，rootfs 一行不用动。</p>
+<h2 id="小结"><a href="#小结" class="headerlink" title="小结"></a>小结</h2><p>把这几件事串起来看就清楚了：</p>
+<ul>
+<li><strong>uImage 头</strong>是给 U-Boot 看的说明书：这是什么、多大、搬到哪、跳哪</li>
+<li><strong>load 和 entry</strong> 不是运行时随便选的，是链接时就定死的地址，头只是把决定抄下来</li>
+<li><strong>4 MiB</strong> 是 <code>sf read</code> 写死的长度，不是 flash 容量，改环境变量就能放开</li>
+<li><strong>OpenWrt 的真正答案</strong>是”uImage 里只放内核”，rootfs 放外面，由内核通过 mtdsplit 自己找</li>
+<li><strong>构建产物</strong>是一条单向流水线，<code>uImage</code> 是唯一终点</li>
+</ul>
+<p>理解了这条链，”为什么烧的是 uImage 不是 vmlinux.bin” 这类问题就自然有答案了：因为 <code>bootm</code> 只认 uImage，而裸内核既没有 magic、也没有长度和入口信息，U-Boot 拿到它连该跳哪都不知道。</p>
+
+  </div>
+</article>
+
+
+
+        
+          <div id="footer-post-container">
+  <div id="footer-post">
+
+    <div id="nav-footer" style="display: none">
+      <ul>
+        
+          <li><a href="/cactus-theme/">首页</a></li>
+        
+          <li><a href="/cactus-theme/about/">关于</a></li>
+        
+          <li><a href="/cactus-theme/archives/">归档</a></li>
+        
+          <li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li>
+        
+      </ul>
+    </div>
+
+    
+    
+      <div id="toc-footer" style="display: none">
+        <ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81%E5%85%88%E4%BA%A4%E4%BB%A3%E7%A1%AC%E4%BB%B6%E5%92%8C%E8%83%8C%E6%99%AF"><span class="toc-number">1.</span> <span class="toc-text">一、先交代硬件和背景</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81%E6%95%B4%E6%9D%A1%E5%90%AF%E5%8A%A8%E9%93%BE"><span class="toc-number">2.</span> <span class="toc-text">二、整条启动链</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81uImage-%E5%88%B0%E5%BA%95%E6%98%AF%E4%BB%80%E4%B9%88"><span class="toc-number">3.</span> <span class="toc-text">三、uImage 到底是什么</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%A4%B4%E9%87%8C%E7%9A%84%E5%AD%97%E6%AE%B5"><span class="toc-number">3.1.</span> <span class="toc-text">头里的字段</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#payload-%E9%87%8C%E8%A3%85%E7%9A%84%E6%98%AF%E4%BB%80%E4%B9%88"><span class="toc-number">3.2.</span> <span class="toc-text">payload 里装的是什么</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81load-%E5%92%8C-entry-%E4%B8%BA%E4%BB%80%E4%B9%88%E9%83%BD%E6%98%AF-0x80001000"><span class="toc-number">4.</span> <span class="toc-text">四、load 和 entry 为什么都是 0x80001000</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81%E7%9C%9F%E6%AD%A3%E7%9A%84%E9%82%A3%E4%B8%80%E8%B7%B3"><span class="toc-number">5.</span> <span class="toc-text">五、真正的那一跳</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AD%E3%80%814-MiB-%E6%98%AF%E6%80%8E%E4%B9%88%E5%8F%98%E6%88%90%E7%A1%AC%E9%99%90%E5%88%B6%E7%9A%84"><span class="toc-number">6.</span> <span class="toc-text">六、4 MiB 是怎么变成硬限制的</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%83%E3%80%81OpenWrt-%E6%98%AF%E6%80%8E%E4%B9%88%E7%BB%95%E5%BC%80%E7%9A%84"><span class="toc-number">7.</span> <span class="toc-text">七、OpenWrt 是怎么绕开的</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AB%E3%80%81mtdsplit%EF%BC%9A%E5%86%85%E6%A0%B8%E6%80%8E%E4%B9%88%E7%9F%A5%E9%81%93-rootfs-%E5%9C%A8%E5%93%AA"><span class="toc-number">8.</span> <span class="toc-text">八、mtdsplit：内核怎么知道 rootfs 在哪</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B9%9D%E3%80%81%E4%B8%A4%E7%A7%8D%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E5%BD%A2%E6%80%81"><span class="toc-number">9.</span> <span class="toc-text">九、两种根文件系统形态</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#initramfs%EF%BC%9A%E8%A3%85%E5%9C%A8%E5%86%85%E5%AD%98%E9%87%8C%E7%9A%84%E7%9B%AE%E5%BD%95%E6%A0%91"><span class="toc-number">9.1.</span> <span class="toc-text">initramfs：装在内存里的目录树</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#squashfs-overlayfs%EF%BC%9A%E8%A3%85%E5%9C%A8-flash-%E4%B8%8A%E7%9A%84"><span class="toc-number">9.2.</span> <span class="toc-text">squashfs + overlayfs：装在 flash 上的</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%8D%81%E3%80%81%E6%9E%84%E5%BB%BA%E4%BA%A7%E7%89%A9%E4%B9%8B%E9%97%B4%E7%9A%84%E5%85%B3%E7%B3%BB"><span class="toc-number">10.</span> <span class="toc-text">十、构建产物之间的关系</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%8D%81%E4%B8%80%E3%80%81%E5%87%A0%E4%B8%AA%E8%B8%A9%E8%BF%87%E7%9A%84%E5%9D%91"><span class="toc-number">11.</span> <span class="toc-text">十一、几个踩过的坑</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%B0%8F%E7%BB%93"><span class="toc-number">12.</span> <span class="toc-text">小结</span></a></li></ol>
+      </div>
+    
+
+    <div id="share-footer" style="display: none">
+      <ul>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.facebook.com/sharer.php?u=http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/"><i class="fab fa-facebook fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://twitter.com/share?url=http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/&text=MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的"><i class="fab fa-twitter fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.linkedin.com/shareArticle?url=http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/&title=MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的"><i class="fab fa-linkedin fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://pinterest.com/pin/create/bookmarklet/?url=http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/&is_video=false&description=MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的"><i class="fab fa-pinterest fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" href="mailto:?subject=MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的&body=Check out this article: http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/"><i class="fa-solid fa-envelope fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://getpocket.com/save?url=http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/&title=MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的"><i class="fab fa-get-pocket fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://reddit.com/submit?url=http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/&title=MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的"><i class="fab fa-reddit fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.stumbleupon.com/submit?url=http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/&title=MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的"><i class="fab fa-stumbleupon fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://digg.com/submit?url=http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/&title=MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的"><i class="fab fa-digg fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.tumblr.com/share/link?url=http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/&name=MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的&description="><i class="fab fa-tumblr fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://news.ycombinator.com/submitlink?u=http://example.com/2026/11/27/hlk_7621_kit/mt7621-uboot-uimage/&t=MT7621 启动链解剖：uImage 里装了什么，U-Boot 又是怎么跳进内核的"><i class="fab fa-hacker-news fa-lg" aria-hidden="true"></i></a></li>
+</ul>
+
+    </div>
+
+    <div id="actions-footer">
+        <a id="menu" class="icon" href="#" onclick="$('#nav-footer').toggle();return false;"><i class="fa-solid fa-bars fa-lg" aria-hidden="true"></i> 菜单</a>
+        
+          <a id="toc" class="icon" href="#" onclick="$('#toc-footer').toggle();return false;"><i class="fa-solid fa-list fa-lg" aria-hidden="true"></i> 目录</a>
+        
+        <a id="share" class="icon" href="#" onclick="$('#share-footer').toggle();return false;"><i class="fa-solid fa-share-alt fa-lg" aria-hidden="true"></i> 分享</a>
+        <a id="top" style="display:none" class="icon" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up fa-lg" aria-hidden="true"></i> 返回顶部</a>
+    </div>
+
+  </div>
+</div>
+
+        
+        <footer id="footer">
+  <div class="footer-left">
+    Copyright &copy;
+    
+    
+    2016-2026
+    yjrqz777
+  </div>
+  <div class="footer-right">
+    <nav>
+      <ul>
+        <!--
+       --><li><a href="/cactus-theme/">首页</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/about/">关于</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/archives/">归档</a></li><!--
+     --><!--
+       --><li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li><!--
+     -->
+      </ul>
+    </nav>
+  </div>
+</footer>
+
+    </div>
+    <!-- styles -->
+
+
+
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" onload="this.onload=null;this.rel='stylesheet'"/>
+
+
+    <!-- jquery -->
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous"></script>
+
+
+
+
+<!-- clipboard -->
+
+  
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/clipboard.js/2.0.7/clipboard.min.js" crossorigin="anonymous"></script>
+  
+  <script type="text/javascript">
+  $(function() {
+    // copy-btn HTML
+    var btn = "<span class=\"btn-copy tooltipped tooltipped-sw\" aria-label=\"复制到粘贴板！\">";
+    btn += '<i class="fa-regular fa-clone"></i>';
+    btn += '</span>';
+    // mount it!
+    $(".highlight table").before(btn);
+    var clip = new ClipboardJS('.btn-copy', {
+      text: function(trigger) {
+        return Array.from(trigger.nextElementSibling.querySelectorAll('.code')).reduce((str,it)=>str+it.innerText+'\n','')
+      }
+    });
+    clip.on('success', function(e) {
+      e.trigger.setAttribute('aria-label', "复制成功！");
+      e.clearSelection();
+    })
+  })
+  </script>
+
+
+<script src="/cactus-theme/js/main.js"></script>
+
+<!-- search -->
+
+<!-- Baidu Analytics -->
+
+<!-- Cloudflare Analytics -->
+
+<!-- Disqus Comments -->
+
+<!-- utterances Comments -->
+
+
+<!-- hexo injector body_end start --><script type="text/javascript">
+  (function () {
+    var nodes = document.querySelectorAll('pre.mermaid');
+    if (!nodes.length || window.__hexoMermaidLoaded) return;
+
+    window.__hexoMermaidLoaded = true;
+
+    function renderMermaid () {
+      if (!window.mermaid) return;
+
+      window.mermaid.initialize({"startOnLoad":false,"theme":"default"});
+
+      if (typeof window.mermaid.run === 'function') {
+        window.mermaid.run({ nodes: Array.prototype.slice.call(nodes) });
+      } else if (typeof window.mermaid.init === 'function') {
+        window.mermaid.init(undefined, nodes);
+      }
+    }
+
+    if (window.mermaid) {
+      renderMermaid();
+      return;
+    }
+
+    var script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/mermaid@9.4.3/dist/mermaid.min.js';
+    script.onload = renderMermaid;
+    document.head.appendChild(script);
+  })();
+</script><!-- hexo injector body_end end --></body>
+</html>
