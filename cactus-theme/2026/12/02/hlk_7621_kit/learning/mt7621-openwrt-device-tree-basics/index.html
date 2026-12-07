@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang=zh>
+<head>
+    <!-- so meta -->
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="HandheldFriendly" content="True">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <meta name="description" content="结合 HLK-7621A 开发板的真实源码，解析 mt7621.dtsi 与板级 .dts 的继承覆盖规则、双 GMAC 网络拓扑和引脚复用排查要点。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析">
+<meta property="og:url" content="http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/index.html">
+<meta property="og:site_name" content="YJRQZ777">
+<meta property="og:description" content="结合 HLK-7621A 开发板的真实源码，解析 mt7621.dtsi 与板级 .dts 的继承覆盖规则、双 GMAC 网络拓扑和引脚复用排查要点。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-02T12:28:00.000Z">
+<meta property="article:modified_time" content="2026-12-07T14:27:14.462Z">
+<meta property="article:author" content="yjrqz777">
+<meta property="article:tag" content="MT7621">
+<meta property="article:tag" content="OpenWrt">
+<meta property="article:tag" content="设备树">
+<meta property="article:tag" content="DTS">
+<meta name="twitter:card" content="summary">
+    
+    
+      
+        
+          <link rel="shortcut icon" href="/cactus-theme/img/star.ico">
+        
+      
+      
+        
+          <link rel="icon" type="image/png" href="/cactus-theme/img/star.ico" sizes="192x192">
+        
+      
+      
+        
+          <link rel="apple-touch-icon" sizes="180x180" href="/cactus-theme/img/star.ico">
+        
+      
+    
+    <!-- title -->
+    <title>MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析</title>
+    <!-- async scripts -->
+    <!-- Google Analytics -->
+
+
+    <!-- Umami Analytics -->
+
+
+    <!-- styles -->
+    
+<link rel="stylesheet" href="/cactus-theme/css/style.css">
+
+    <!-- persian styles -->
+    
+    <!-- rss -->
+    
+    
+	<!-- mathjax -->
+	
+<meta name="generator" content="Hexo 6.3.0"></head>
+
+<body class="max-width mx-auto px3 ltr">
+    
+      <div id="header-post">
+  <a id="menu-icon" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="menu-icon-tablet" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="top-icon-tablet" href="#" aria-label="顶部" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');" style="display:none;"><i class="fa-solid fa-chevron-up fa-lg"></i></a>
+  <span id="menu">
+    <span id="nav">
+      <ul>
+        <!--
+       --><li><a href="/cactus-theme/">首页</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/about/">关于</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/archives/">归档</a></li><!--
+     --><!--
+       --><li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li><!--
+     -->
+      </ul>
+    </span>
+    <br/>
+    <span id="actions">
+      <ul>
+        
+        <li><a class="icon" aria-label="上一篇" href="/cactus-theme/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/"><i class="fa-solid fa-chevron-left" aria-hidden="true" onmouseover="$('#i-prev').toggle();" onmouseout="$('#i-prev').toggle();"></i></a></li>
+        
+        
+        <li><a class="icon" aria-label="下一篇" href="/cactus-theme/2026/11/27/hlk_7621_kit/mt7621-linux-lite-squashfs/"><i class="fa-solid fa-chevron-right" aria-hidden="true" onmouseover="$('#i-next').toggle();" onmouseout="$('#i-next').toggle();"></i></a></li>
+        
+        <li><a class="icon" aria-label="返回顶部" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up" aria-hidden="true" onmouseover="$('#i-top').toggle();" onmouseout="$('#i-top').toggle();"></i></a></li>
+        <li><a class="icon" aria-label="分享文章" href="#"><i class="fa-solid fa-share-alt" aria-hidden="true" onmouseover="$('#i-share').toggle();" onmouseout="$('#i-share').toggle();" onclick="$('#share').toggle();return false;"></i></a></li>
+      </ul>
+      <span id="i-prev" class="info" style="display:none;">上一篇</span>
+      <span id="i-next" class="info" style="display:none;">下一篇</span>
+      <span id="i-top" class="info" style="display:none;">返回顶部</span>
+      <span id="i-share" class="info" style="display:none;">分享文章</span>
+    </span>
+    <br/>
+    <div id="share" style="display: none">
+      <ul>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.facebook.com/sharer.php?u=http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/"><i class="fab fa-facebook " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://twitter.com/share?url=http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/&text=MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析"><i class="fab fa-twitter " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.linkedin.com/shareArticle?url=http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/&title=MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析"><i class="fab fa-linkedin " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://pinterest.com/pin/create/bookmarklet/?url=http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/&is_video=false&description=MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析"><i class="fab fa-pinterest " aria-hidden="true"></i></a></li>
+  <li><a class="icon" href="mailto:?subject=MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析&body=Check out this article: http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/"><i class="fa-solid fa-envelope " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://getpocket.com/save?url=http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/&title=MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析"><i class="fab fa-get-pocket " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://reddit.com/submit?url=http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/&title=MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析"><i class="fab fa-reddit " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.stumbleupon.com/submit?url=http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/&title=MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析"><i class="fab fa-stumbleupon " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://digg.com/submit?url=http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/&title=MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析"><i class="fab fa-digg " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.tumblr.com/share/link?url=http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/&name=MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析&description=&lt;h2 id=&#34;TL-DR（核心速览）&#34;&gt;&lt;a href=&#34;#TL-DR（核心速览）&#34; class=&#34;headerlink&#34; title=&#34;TL;DR（核心速览）&#34;&gt;&lt;/a&gt;TL;DR（核心速览）&lt;/h2&gt;&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;核心结论&lt;/strong&gt;：&lt;code&gt;mt7621.dtsi&lt;/code&gt; 是芯片级「毛坯总图」，板级 &lt;code&gt;.dts&lt;/code&gt; 是针对具体电路板的「修改单」；内核靠 &lt;code&gt;compatible（兼容）&lt;/code&gt; 找驱动，靠 &lt;code&gt;&amp;amp;标签&lt;/code&gt; 对深层节点打补丁。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;验证命令&lt;/strong&gt;：在开发板终端执行 &lt;code&gt;ls /proc/device-tree/&lt;/code&gt; 或 &lt;code&gt;dmesg | grep -i -E &amp;quot;mt7621|mt7530|spi&amp;quot;&lt;/code&gt;，可直接核对内核最终生效的设备树节点。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;高频踩坑&lt;/strong&gt;：只把外设或 GPIO 节点写进 &lt;code&gt;.dts&lt;/code&gt; 还不够，引脚默认可能复用于 JTAG、WDT 或其他总线，漏改 &lt;code&gt;pinctrl&lt;/code&gt; 会导致灯不亮、按键无响应或串口不通。&lt;/li&gt;
+&lt;/ul&gt;"><i class="fab fa-tumblr " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://news.ycombinator.com/submitlink?u=http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/&t=MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析"><i class="fab fa-hacker-news " aria-hidden="true"></i></a></li>
+</ul>
+
+    </div>
+    
+    
+      <div id="toc">
+        <ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#TL-DR%EF%BC%88%E6%A0%B8%E5%BF%83%E9%80%9F%E8%A7%88%EF%BC%89"><span class="toc-number">1.</span> <span class="toc-text">TL;DR（核心速览）</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%BC%A9%E5%86%99%E8%AF%B4%E6%98%8E"><span class="toc-number">2.</span> <span class="toc-text">缩写说明</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81%E8%AE%BE%E5%A4%87%E6%A0%91%E7%9A%84%E5%AE%9A%E4%B9%89%E4%B8%8E%E4%BD%9C%E7%94%A8"><span class="toc-number">3.</span> <span class="toc-text">一、设备树的定义与作用</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81%E8%AE%BE%E5%A4%87%E6%A0%91%E5%9F%BA%E7%A1%80%E8%AF%AD%E6%B3%95%E4%B8%8E%E9%A1%B6%E5%B1%82%E8%8A%82%E7%82%B9"><span class="toc-number">4.</span> <span class="toc-text">二、设备树基础语法与顶层节点</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E5%A4%B4%E6%96%87%E4%BB%B6%E4%B8%8E%E6%A0%B8%E5%BF%83%E5%B1%9E%E6%80%A7"><span class="toc-number">4.1.</span> <span class="toc-text">1. 头文件与核心属性</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E5%B8%B8%E8%A7%81%E9%A1%B6%E5%B1%82%E5%9F%BA%E7%A1%80%E8%8A%82%E7%82%B9"><span class="toc-number">4.2.</span> <span class="toc-text">2. 常见顶层基础节点</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81DTSI-%E7%BB%A7%E6%89%BF%E4%B8%8E-DTS-%E8%A6%86%E7%9B%96%E6%9C%BA%E5%88%B6"><span class="toc-number">5.</span> <span class="toc-text">三、DTSI 继承与 DTS 覆盖机制</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%A0%B9%E8%8A%82%E7%82%B9%E4%B8%8E%E6%A0%87%E7%AD%BE%E5%BC%95%E7%94%A8%E7%9A%84%E4%B9%A6%E5%86%99%E5%B7%AE%E5%BC%82"><span class="toc-number">5.1.</span> <span class="toc-text">根节点与标签引用的书写差异</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81HLK-7621A-%E6%9D%BF%E7%BA%A7-DTS-%E7%9A%84%E4%B8%89%E4%B8%AA%E6%A0%B8%E5%BF%83%E7%BB%93%E6%9E%84"><span class="toc-number">6.</span> <span class="toc-text">四、HLK-7621A 板级 DTS 的三个核心结构</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E5%8F%8C-GMAC-%E7%8B%AC%E7%AB%8B-WAN-%E7%9A%84%E5%86%85%E9%83%A8%E7%BD%91%E7%BB%9C%E6%8B%93%E6%89%91"><span class="toc-number">6.1.</span> <span class="toc-text">1. 双 GMAC 独立 WAN 的内部网络拓扑</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-SPI-Flash-%E5%88%86%E5%8C%BA%E8%A1%A8"><span class="toc-number">6.2.</span> <span class="toc-text">2. SPI Flash 分区表</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E6%8C%89%E9%94%AE%E3%80%81LED-%E4%B8%8E%E5%BC%95%E8%84%9A%E5%A4%8D%E7%94%A8%EF%BC%88pinctrl%EF%BC%89"><span class="toc-number">6.3.</span> <span class="toc-text">3. 按键、LED 与引脚复用（pinctrl）</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81%E8%AE%BE%E5%A4%87%E6%A0%91%E4%BF%AE%E6%94%B9%E7%9A%84%E5%9B%9B%E6%AD%A5%E6%8E%92%E6%9F%A5%E6%B5%81%E7%A8%8B"><span class="toc-number">7.</span> <span class="toc-text">五、设备树修改的四步排查流程</span></a></li></ol>
+      </div>
+    
+  </span>
+</div>
+
+    
+    <div class="content index py4 ">
+        
+        <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+  <header>
+    
+    <h1 class="posttitle p-name" itemprop="name headline">
+        MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析
+    </h1>
+
+
+
+    <div class="meta">
+      <span class="author p-author h-card" itemprop="author" itemscope itemtype="http://schema.org/Person">
+        <span class="p-name" itemprop="name">yjrqz777</span>
+      </span>
+      
+    <div class="postdate">
+      
+        <time datetime="2026-12-02T12:28:00.000Z" class="dt-published" itemprop="datePublished">2026-12-02</time>
+        
+      
+    </div>
+
+
+      
+    <div class="article-category">
+        <i class="fa-solid fa-archive"></i>
+        <a class="category-link" href="/cactus-theme/categories/openwrt/">openwrt</a>
+    </div>
+
+
+      
+    <div class="article-tag">
+        <i class="fa-solid fa-tag"></i>
+        <a class="p-category" href="/cactus-theme/tags/DTS/" rel="tag">DTS</a>, <a class="p-category" href="/cactus-theme/tags/MT7621/" rel="tag">MT7621</a>, <a class="p-category" href="/cactus-theme/tags/OpenWrt/" rel="tag">OpenWrt</a>, <a class="p-category" href="/cactus-theme/tags/%E8%AE%BE%E5%A4%87%E6%A0%91/" rel="tag">设备树</a>
+    </div>
+
+
+    </div>
+  </header>
+  
+
+  <div class="content e-content" itemprop="articleBody">
+    <h2 id="TL-DR（核心速览）"><a href="#TL-DR（核心速览）" class="headerlink" title="TL;DR（核心速览）"></a>TL;DR（核心速览）</h2><ul>
+<li><strong>核心结论</strong>：<code>mt7621.dtsi</code> 是芯片级「毛坯总图」，板级 <code>.dts</code> 是针对具体电路板的「修改单」；内核靠 <code>compatible（兼容）</code> 找驱动，靠 <code>&amp;标签</code> 对深层节点打补丁。</li>
+<li><strong>验证命令</strong>：在开发板终端执行 <code>ls /proc/device-tree/</code> 或 <code>dmesg | grep -i -E &quot;mt7621|mt7530|spi&quot;</code>，可直接核对内核最终生效的设备树节点。</li>
+<li><strong>高频踩坑</strong>：只把外设或 GPIO 节点写进 <code>.dts</code> 还不够，引脚默认可能复用于 JTAG、WDT 或其他总线，漏改 <code>pinctrl</code> 会导致灯不亮、按键无响应或串口不通。</li>
+</ul>
+<span id="more"></span>
+
+<h2 id="缩写说明"><a href="#缩写说明" class="headerlink" title="缩写说明"></a>缩写说明</h2><table>
+<thead>
+<tr>
+<th>缩写</th>
+<th>全称</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>TL;DR</td>
+<td>Too Long; Didn’t Read</td>
+<td>太长不看，即核心速览</td>
+</tr>
+<tr>
+<td>DTS</td>
+<td>Device Tree Source</td>
+<td>设备树源文件</td>
+</tr>
+<tr>
+<td>DTSI</td>
+<td>Device Tree Source Include</td>
+<td>被包含的公共设备树片段</td>
+</tr>
+<tr>
+<td>DTB</td>
+<td>Device Tree Blob</td>
+<td>设备树编译后的二进制文件</td>
+</tr>
+<tr>
+<td>CPU</td>
+<td>Central Processing Unit</td>
+<td>处理器核心</td>
+</tr>
+<tr>
+<td>GPIO</td>
+<td>General Purpose Input&#x2F;Output</td>
+<td>通用输入输出引脚</td>
+</tr>
+<tr>
+<td>SPI</td>
+<td>Serial Peripheral Interface</td>
+<td>串行外设接口</td>
+</tr>
+<tr>
+<td>MMC</td>
+<td>MultiMediaCard</td>
+<td>多媒体卡，此处指 SD&#x2F;MMC 控制器</td>
+</tr>
+<tr>
+<td>LED</td>
+<td>Light Emitting Diode</td>
+<td>发光二极管</td>
+</tr>
+<tr>
+<td>MAC</td>
+<td>Media Access Control</td>
+<td>介质访问控制地址</td>
+</tr>
+<tr>
+<td>GMAC</td>
+<td>Gigabit Media Access Controller</td>
+<td>千兆以太网控制器</td>
+</tr>
+<tr>
+<td>MDIO</td>
+<td>Management Data Input&#x2F;Output</td>
+<td>管理数据输入输出总线</td>
+</tr>
+<tr>
+<td>RGMII</td>
+<td>Reduced Gigabit Media Independent Interface</td>
+<td>精简千兆介质独立接口</td>
+</tr>
+<tr>
+<td>pinctrl</td>
+<td>Pin Control</td>
+<td>引脚复用控制器</td>
+</tr>
+<tr>
+<td>U-Boot</td>
+<td>Universal Boot Loader</td>
+<td>通用引导程序</td>
+</tr>
+</tbody></table>
+<h2 id="一、设备树的定义与作用"><a href="#一、设备树的定义与作用" class="headerlink" title="一、设备树的定义与作用"></a>一、设备树的定义与作用</h2><p>Linux 用 <strong>DTS</strong> 把「硬件连线」和「驱动代码」拆开：</p>
+<ul>
+<li><strong>驱动代码</strong>：只负责怎么操作设备（比如怎么点亮 LED、怎么收发串口）。</li>
+<li><strong>设备树</strong>：张硬件清单，告诉内核「板子上有几个 CPU、Flash 怎么分区、网口怎么接、按键在哪个脚」。</li>
+</ul>
+<p>OpenWrt 编译时会把 <code>.dts</code> 编译成二进制 <code>.dtb</code>，开机时传给内核，内核照单加载驱动。</p>
+<h2 id="二、设备树基础语法与顶层节点"><a href="#二、设备树基础语法与顶层节点" class="headerlink" title="二、设备树基础语法与顶层节点"></a>二、设备树基础语法与顶层节点</h2><h3 id="1-头文件与核心属性"><a href="#1-头文件与核心属性" class="headerlink" title="1. 头文件与核心属性"></a>1. 头文件与核心属性</h3><ul>
+<li><strong><code>#include &lt;dt-bindings/...&gt;</code>（数字起名表）</strong>：设备树编译前会先过 C 预处理器，头文件全是宏定义，时钟号（<code>mt7621-clk.h</code>）、GPIO 电平有效方式（<code>gpio.h</code>）、中断类型（<code>mips-gic.h</code>）、复位线编号（<code>mt7621-reset.h</code>）变成可读的英文名，同时保证设备树与内核驱动共用同一套编号表。</li>
+<li><strong><code>compatible</code>（兼容匹配暗号）</strong>：固定写作 <code>&quot;厂商,型号&quot;</code>，从具体排到通用。它的本意不是起名字，而是告诉内核「我和哪一套硬件标准兼容，可以借用谁的驱动」（例如 MT7621 串口写 <code>&quot;ns16550a&quot;</code> 就能直接复用经典 16550 驱动）。根节点的 <code>&quot;hilink,hlk-7621a-evb&quot;</code> 板级名可自定义（需同步改 <code>01_leds</code>、<code>image/mt7621.mk</code> 等配套处），但后面的 <code>&quot;mediatek,mt7621-soc&quot;</code> 是内核识别芯片的暗号，不能乱改。</li>
+<li><strong><code>#address-cells</code> 与 <code>#size-cells</code>（填表规矩）</strong>：写在<strong>父节点</strong>里，规定<strong>直接子节点</strong>的 <code>reg</code> 属性里，地址占几个 32 位整数、大小占几个 32 位整数。常见两种组合：<code>&lt;1&gt;</code> 和 <code>&lt;1&gt;</code> 表示「1 个起始地址 + 1 个长度」（如 Flash 分区）；<code>&lt;1&gt;</code> 和 <code>&lt;0&gt;</code> 表示「只要序号、不要长度」（如 <code>cpu@0</code>、交换机端口号）。</li>
+<li><strong><code>status</code>（启用开关）</strong>：父文件把没有把握的外设默认写成 <code>&quot;disabled&quot;</code>，例如 <code>spi0</code>、<code>uartlite2</code>、<code>uartlite3</code>；板级文件把它改成 <code>&quot;okay&quot;</code> 后，内核才会真正创建这个设备。完全不写该属性时按启用处理。</li>
+<li><strong><code>model</code>（可读名称）</strong>：只出现在根节点，是给人看的商品名，如 <code>HiLink HLK-7621A evaluation board</code>；真正决定驱动匹配的是 <code>compatible</code>，两者分工不同。</li>
+<li><strong><code>clocks</code>、<code>resets</code>、<code>interrupts</code>（外设的三类资源引用）</strong>：<code>clocks = &lt;&amp;sysc MT7621_CLK_UART1&gt;</code> 向系统控制器 <code>sysc</code> 取时钟编号；<code>resets = &lt;&amp;sysc MT7621_RST_UART1&gt;</code> 指向对应复位线；<code>interrupt-parent = &lt;&amp;gic&gt;</code> 配合 <code>interrupts = &lt;...&gt;</code> 指明中断控制器与中断号。三者统一使用 <code>&lt;&amp;标签 数值&gt;</code> 的引用写法，数值来自前面头文件里的英文宏。</li>
+</ul>
+<h3 id="2-常见顶层基础节点"><a href="#2-常见顶层基础节点" class="headerlink" title="2. 常见顶层基础节点"></a>2. 常见顶层基础节点</h3><ul>
+<li><strong><code>aliases</code>（编号别名）</strong>：给外设排顺序号，比如 <code>serial0 = &amp;uartlite;</code> 把芯片第一个串口固定映射为 <code>ttyS0</code>。</li>
+<li><strong><code>cpus</code> 与 <code>cpuintc</code>（处理器与中断总管）</strong>：<code>cpus</code> 描述芯片里的两颗 <code>mips1004Kc</code> 核心；<code>cpuintc</code> 是 CPU 自带的中断控制器，负责汇总外部硬件发来的中断请求。</li>
+<li><strong><code>chosen</code>（开机便条）</strong>：不对应实体硬件，专门给软件传启动参数。<code>bootargs = &quot;console=ttyS0,57600&quot;</code> 指定控制台串口和波特率（HLK-7621A 板级文件将其覆盖为 <code>115200</code>；若 U-Boot 传入了自己的 <code>bootargs</code>，默认以 U-Boot 为准）。</li>
+<li><strong><code>reg_vmmc</code> 与 <code>reg_vqmmc</code>（固定电源调节器）</strong>：<code>compatible = &quot;regulator-fixed&quot;</code> 代表「写死的固定电源，没有可控电源管理芯片」。这里定义两路常开（<code>regulator-always-on</code>）的 <code>3.3V</code>（<code>3300000</code> 微伏）虚拟电源，专门给后面的 MMC 控制器（<code>sdhci</code>）的 <code>vmmc-supply</code>（卡槽供电）和 <code>vqmmc-supply</code>（IO 电平供电）占位用，满足驱动的供电检查。</li>
+</ul>
+<h2 id="三、DTSI-继承与-DTS-覆盖机制"><a href="#三、DTSI-继承与-DTS-覆盖机制" class="headerlink" title="三、DTSI 继承与 DTS 覆盖机制"></a>三、DTSI 继承与 DTS 覆盖机制</h2><p>在 OpenWrt 源码目录 <code>target/linux/ramips/dts/</code> 下，重点看两份文件：</p>
+<ul>
+<li><strong>父文件（芯片通用）</strong>：<code>mt7621.dtsi</code>，描述 MT7621 芯片内部自带的所有模块（双核 MIPS、3 个串口、SPI、以太网引擎、内置交换机等）。为了防止没焊的外设乱跑，多数外设默认写着 <code>status = &quot;disabled&quot;</code>。</li>
+<li><strong>子文件（板级定制）</strong>：<code>mt7621_hilink_hlk-7621a-evb.dts</code>，开头第一句 <code>#include &quot;mt7621.dtsi&quot;</code> 把总图抄进来，再只改这块板子实际用到的部分。</li>
+</ul>
+<h3 id="根节点与标签引用的书写差异"><a href="#根节点与标签引用的书写差异" class="headerlink" title="根节点与标签引用的书写差异"></a>根节点与标签引用的书写差异</h3><p>读板级 <code>.dts</code> 时，会发现文件顶部有一块 <code>/ &#123; ... &#125;;</code>，下面全都是 <code>&amp;spi0</code>、<code>&amp;gmac1</code>、<code>&amp;switch0</code>：</p>
+<ul>
+<li><strong><code>/ &#123; ... &#125;;</code> 是根节点本身</strong>：像 Linux 的根目录 <code>/</code>，没有标签。板子自己的「身份证」（<code>model</code>、<code>compatible</code>）、芯片总图里不存在的外焊器件（<code>keys</code> 按键、<code>leds</code> 指示灯），以及要覆盖的顶层配置（如把 <code>chosen</code> 里的串口波特率从 <code>57600</code> 改成 <code>115200</code>），都写在这里。编译时子文件的 <code>/</code> 会与父文件自动合并，同名属性直接覆盖。</li>
+<li><strong><code>&amp;标签 &#123; ... &#125;;</code> 是深层节点的快捷方式</strong>：父文件提前在深层节点前贴了标签，比如 <code>switch0: switch@1f</code>。子文件用 <code>&amp;switch0</code> 就能直接跳到那个节点打补丁，不用把外面的三四层大括号重新抄一遍。</li>
+</ul>
+<h2 id="四、HLK-7621A-板级-DTS-的三个核心结构"><a href="#四、HLK-7621A-板级-DTS-的三个核心结构" class="headerlink" title="四、HLK-7621A 板级 DTS 的三个核心结构"></a>四、HLK-7621A 板级 DTS 的三个核心结构</h2><h3 id="1-双-GMAC-独立-WAN-的内部网络拓扑"><a href="#1-双-GMAC-独立-WAN-的内部网络拓扑" class="headerlink" title="1. 双 GMAC 独立 WAN 的内部网络拓扑"></a>1. 双 GMAC 独立 WAN 的内部网络拓扑</h3><p>MT7621 芯片内部有一个以太网总引擎 <code>ethernet@1e100000</code>，带着两个 <strong>GMAC</strong>、一条 <strong>MDIO</strong> 控制总线，以及内置 5 口千兆交换机 <strong>MT7530</strong>（<code>switch0</code>）。</p>
+<p>对照 <code>mt7621.dtsi</code> 和 <code>mt7621_hilink_hlk-7621a-evb.dts</code>，HLK-7621A 的连接关系如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line">            MT7621 芯片内部以太网总引擎 (ethernet@1e100000)</span><br><span class="line">            ┌──────────────────────────┬──────────────────────────┐</span><br><span class="line">            ▼                          │                          ▼</span><br><span class="line">     gmac0 (mac@0)                     │                   gmac1 (mac@1)</span><br><span class="line">  [fixed-link 1000M]                   │                [label = &quot;wan&quot;]</span><br><span class="line">            │ RGMII                    │                          │ RGMII</span><br><span class="line">            ▼                          │                          ▼</span><br><span class="line">     port@6 (CPU 口)                   │                      ethphy4</span><br><span class="line">  ┌───────────────────┐                │                          │</span><br><span class="line">  │  内置交换机 MT7530  │◄─── MDIO ─────┘                          ▼</span><br><span class="line">  │   switch0 (0x1f)  │    (控制总线)                         物理 WAN 口</span><br><span class="line">  └─┬───┬───┬───┬─────┘</span><br><span class="line">    ▼   ▼   ▼   ▼</span><br><span class="line">   lan1 lan2 lan3 lan4</span><br><span class="line">(port0 port1 port2 port3)</span><br></pre></td></tr></table></figure>
+
+<p>图中三个关键点如下：</p>
+<ul>
+<li><strong>控制线与数据线分开</strong>：<code>switch0</code> 写在 <code>mdio-bus</code> 下面，说明它的配置归 MDIO 管；它的数据则通过 <code>port@6</code> 里的 <code>ethernet = &lt;&amp;gmac0&gt;</code> 与 <code>gmac0</code> 对接。</li>
+<li><strong>双 GMAC 性能更稳</strong>：<code>lan1</code> 到 <code>lan4</code> 走 <code>gmac0</code>，<code>wan</code> 口独享 <code>gmac1</code>，内外网两条千兆通道完全分开，互不抢带宽。</li>
+<li><strong>独立 WAN 口删掉交换机中断</strong>：板级文件里对 <code>&amp;ethphy4</code> 写了 <code>/delete-property/ interrupts;</code>，因为 <code>ethphy4</code> 已经脱离交换机直连 <code>gmac1</code>，不再走交换机中断，改由轮询检测网线状态。</li>
+</ul>
+<h3 id="2-SPI-Flash-分区表"><a href="#2-SPI-Flash-分区表" class="headerlink" title="2. SPI Flash 分区表"></a>2. SPI Flash 分区表</h3><p>在 <code>&amp;spi0</code> 中开启 <code>status = &quot;okay&quot;</code>，并把 32MB SPI NOR Flash 划成 4 个固定分区：</p>
+<table>
+<thead>
+<tr>
+<th>分区名</th>
+<th>起始偏移与大小</th>
+<th>作用与保护</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>u-boot</code></td>
+<td><code>0x0</code> &#x2F; <code>192KB</code></td>
+<td>引导程序，标记 <code>read-only</code> 防误刷变砖</td>
+</tr>
+<tr>
+<td><code>u-boot-env</code></td>
+<td><code>0x30000</code> &#x2F; <code>64KB</code></td>
+<td>U-Boot 环境变量，<code>read-only</code></td>
+</tr>
+<tr>
+<td><code>factory</code></td>
+<td><code>0x40000</code> &#x2F; <code>64KB</code></td>
+<td>存放射频与 MAC 校准数据（<code>eeprom@8000</code>），<code>read-only</code></td>
+</tr>
+<tr>
+<td><code>firmware</code></td>
+<td><code>0x50000</code> &#x2F; 约 <code>31.6MB</code></td>
+<td>存放内核与根文件系统（OpenWrt 固件本体）</td>
+</tr>
+</tbody></table>
+<h3 id="3-按键、LED-与引脚复用（pinctrl）"><a href="#3-按键、LED-与引脚复用（pinctrl）" class="headerlink" title="3. 按键、LED 与引脚复用（pinctrl）"></a>3. 按键、LED 与引脚复用（pinctrl）</h3><ul>
+<li>**驱动匹配靠 <code>compatible</code>**：<code>keys</code> 写 <code>compatible = &quot;gpio-keys&quot;</code> 匹配内核按键驱动（GPIO 18 触发 <code>KEY_RESTART</code>）；<code>leds</code> 写 <code>compatible = &quot;gpio-leds&quot;</code> 匹配 LED 驱动（GPIO 13，低电平有效）。</li>
+<li><strong>引脚复用不能忘</strong>：芯片引脚数量有限，同一根脚会兼职多个功能。板级文件末尾通过 <code>&amp;state_default</code> 把 <code>jtag</code> 和 <code>wdt</code> 两组引脚切回 <code>function = &quot;gpio&quot;</code>，挂在 JTDO（GPIO 13）上的指示灯和挂在 WDT（GPIO 18）上的复位键才会真正生效。</li>
+</ul>
+<h2 id="五、设备树修改的四步排查流程"><a href="#五、设备树修改的四步排查流程" class="headerlink" title="五、设备树修改的四步排查流程"></a>五、设备树修改的四步排查流程</h2><p>以后要在板子上新增串口（如接单片机）、改按键或调网口，按固定顺序核对即可：</p>
+<ol>
+<li><strong>查父文件</strong>：先在 <code>mt7621.dtsi</code> 里找到对应节点标签（如 <code>uartlite2</code>、<code>spi0</code>），看它默认是不是 <code>disabled</code>，确认已经配好时钟、中断和 <code>pinctrl-0</code>。</li>
+<li><strong>查板级覆盖</strong>：在板级 <code>.dts</code> 里用 <code>&amp;标签 &#123; status = &quot;okay&quot;; &#125;;</code> 启用，或按需覆盖属性。</li>
+<li><strong>查引脚冲突</strong>：对照 <code>&amp;state_default</code> 和其他已开启外设，确认目标引脚没有被同时抢去当 <code>gpio</code> 或其他总线。</li>
+<li><strong>上板核对</strong>：烧录启动后查看 <code>/proc/device-tree/</code>、<code>/sys/class/leds/</code> 或 <code>dmesg</code> 日志，确认驱动确实匹配成功。</li>
+</ol>
+
+  </div>
+</article>
+
+
+
+        
+          <div id="footer-post-container">
+  <div id="footer-post">
+
+    <div id="nav-footer" style="display: none">
+      <ul>
+        
+          <li><a href="/cactus-theme/">首页</a></li>
+        
+          <li><a href="/cactus-theme/about/">关于</a></li>
+        
+          <li><a href="/cactus-theme/archives/">归档</a></li>
+        
+          <li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li>
+        
+      </ul>
+    </div>
+
+    
+    
+      <div id="toc-footer" style="display: none">
+        <ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#TL-DR%EF%BC%88%E6%A0%B8%E5%BF%83%E9%80%9F%E8%A7%88%EF%BC%89"><span class="toc-number">1.</span> <span class="toc-text">TL;DR（核心速览）</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%BC%A9%E5%86%99%E8%AF%B4%E6%98%8E"><span class="toc-number">2.</span> <span class="toc-text">缩写说明</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81%E8%AE%BE%E5%A4%87%E6%A0%91%E7%9A%84%E5%AE%9A%E4%B9%89%E4%B8%8E%E4%BD%9C%E7%94%A8"><span class="toc-number">3.</span> <span class="toc-text">一、设备树的定义与作用</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81%E8%AE%BE%E5%A4%87%E6%A0%91%E5%9F%BA%E7%A1%80%E8%AF%AD%E6%B3%95%E4%B8%8E%E9%A1%B6%E5%B1%82%E8%8A%82%E7%82%B9"><span class="toc-number">4.</span> <span class="toc-text">二、设备树基础语法与顶层节点</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E5%A4%B4%E6%96%87%E4%BB%B6%E4%B8%8E%E6%A0%B8%E5%BF%83%E5%B1%9E%E6%80%A7"><span class="toc-number">4.1.</span> <span class="toc-text">1. 头文件与核心属性</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E5%B8%B8%E8%A7%81%E9%A1%B6%E5%B1%82%E5%9F%BA%E7%A1%80%E8%8A%82%E7%82%B9"><span class="toc-number">4.2.</span> <span class="toc-text">2. 常见顶层基础节点</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81DTSI-%E7%BB%A7%E6%89%BF%E4%B8%8E-DTS-%E8%A6%86%E7%9B%96%E6%9C%BA%E5%88%B6"><span class="toc-number">5.</span> <span class="toc-text">三、DTSI 继承与 DTS 覆盖机制</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%A0%B9%E8%8A%82%E7%82%B9%E4%B8%8E%E6%A0%87%E7%AD%BE%E5%BC%95%E7%94%A8%E7%9A%84%E4%B9%A6%E5%86%99%E5%B7%AE%E5%BC%82"><span class="toc-number">5.1.</span> <span class="toc-text">根节点与标签引用的书写差异</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81HLK-7621A-%E6%9D%BF%E7%BA%A7-DTS-%E7%9A%84%E4%B8%89%E4%B8%AA%E6%A0%B8%E5%BF%83%E7%BB%93%E6%9E%84"><span class="toc-number">6.</span> <span class="toc-text">四、HLK-7621A 板级 DTS 的三个核心结构</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E5%8F%8C-GMAC-%E7%8B%AC%E7%AB%8B-WAN-%E7%9A%84%E5%86%85%E9%83%A8%E7%BD%91%E7%BB%9C%E6%8B%93%E6%89%91"><span class="toc-number">6.1.</span> <span class="toc-text">1. 双 GMAC 独立 WAN 的内部网络拓扑</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-SPI-Flash-%E5%88%86%E5%8C%BA%E8%A1%A8"><span class="toc-number">6.2.</span> <span class="toc-text">2. SPI Flash 分区表</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E6%8C%89%E9%94%AE%E3%80%81LED-%E4%B8%8E%E5%BC%95%E8%84%9A%E5%A4%8D%E7%94%A8%EF%BC%88pinctrl%EF%BC%89"><span class="toc-number">6.3.</span> <span class="toc-text">3. 按键、LED 与引脚复用（pinctrl）</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81%E8%AE%BE%E5%A4%87%E6%A0%91%E4%BF%AE%E6%94%B9%E7%9A%84%E5%9B%9B%E6%AD%A5%E6%8E%92%E6%9F%A5%E6%B5%81%E7%A8%8B"><span class="toc-number">7.</span> <span class="toc-text">五、设备树修改的四步排查流程</span></a></li></ol>
+      </div>
+    
+
+    <div id="share-footer" style="display: none">
+      <ul>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.facebook.com/sharer.php?u=http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/"><i class="fab fa-facebook fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://twitter.com/share?url=http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/&text=MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析"><i class="fab fa-twitter fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.linkedin.com/shareArticle?url=http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/&title=MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析"><i class="fab fa-linkedin fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://pinterest.com/pin/create/bookmarklet/?url=http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/&is_video=false&description=MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析"><i class="fab fa-pinterest fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" href="mailto:?subject=MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析&body=Check out this article: http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/"><i class="fa-solid fa-envelope fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://getpocket.com/save?url=http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/&title=MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析"><i class="fab fa-get-pocket fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://reddit.com/submit?url=http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/&title=MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析"><i class="fab fa-reddit fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.stumbleupon.com/submit?url=http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/&title=MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析"><i class="fab fa-stumbleupon fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://digg.com/submit?url=http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/&title=MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析"><i class="fab fa-digg fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.tumblr.com/share/link?url=http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/&name=MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析&description=&lt;h2 id=&#34;TL-DR（核心速览）&#34;&gt;&lt;a href=&#34;#TL-DR（核心速览）&#34; class=&#34;headerlink&#34; title=&#34;TL;DR（核心速览）&#34;&gt;&lt;/a&gt;TL;DR（核心速览）&lt;/h2&gt;&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;核心结论&lt;/strong&gt;：&lt;code&gt;mt7621.dtsi&lt;/code&gt; 是芯片级「毛坯总图」，板级 &lt;code&gt;.dts&lt;/code&gt; 是针对具体电路板的「修改单」；内核靠 &lt;code&gt;compatible（兼容）&lt;/code&gt; 找驱动，靠 &lt;code&gt;&amp;amp;标签&lt;/code&gt; 对深层节点打补丁。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;验证命令&lt;/strong&gt;：在开发板终端执行 &lt;code&gt;ls /proc/device-tree/&lt;/code&gt; 或 &lt;code&gt;dmesg | grep -i -E &amp;quot;mt7621|mt7530|spi&amp;quot;&lt;/code&gt;，可直接核对内核最终生效的设备树节点。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;高频踩坑&lt;/strong&gt;：只把外设或 GPIO 节点写进 &lt;code&gt;.dts&lt;/code&gt; 还不够，引脚默认可能复用于 JTAG、WDT 或其他总线，漏改 &lt;code&gt;pinctrl&lt;/code&gt; 会导致灯不亮、按键无响应或串口不通。&lt;/li&gt;
+&lt;/ul&gt;"><i class="fab fa-tumblr fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://news.ycombinator.com/submitlink?u=http://example.com/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/&t=MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析"><i class="fab fa-hacker-news fa-lg" aria-hidden="true"></i></a></li>
+</ul>
+
+    </div>
+
+    <div id="actions-footer">
+        <a id="menu" class="icon" href="#" onclick="$('#nav-footer').toggle();return false;"><i class="fa-solid fa-bars fa-lg" aria-hidden="true"></i> 菜单</a>
+        
+          <a id="toc" class="icon" href="#" onclick="$('#toc-footer').toggle();return false;"><i class="fa-solid fa-list fa-lg" aria-hidden="true"></i> 目录</a>
+        
+        <a id="share" class="icon" href="#" onclick="$('#share-footer').toggle();return false;"><i class="fa-solid fa-share-alt fa-lg" aria-hidden="true"></i> 分享</a>
+        <a id="top" style="display:none" class="icon" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up fa-lg" aria-hidden="true"></i> 返回顶部</a>
+    </div>
+
+  </div>
+</div>
+
+        
+        <footer id="footer">
+  <div class="footer-left">
+    Copyright &copy;
+    
+    
+    2016-2026
+    yjrqz777
+  </div>
+  <div class="footer-right">
+    <nav>
+      <ul>
+        <!--
+       --><li><a href="/cactus-theme/">首页</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/about/">关于</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/archives/">归档</a></li><!--
+     --><!--
+       --><li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li><!--
+     -->
+      </ul>
+    </nav>
+  </div>
+</footer>
+
+    </div>
+    <!-- styles -->
+
+
+
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" onload="this.onload=null;this.rel='stylesheet'"/>
+
+
+    <!-- jquery -->
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous"></script>
+
+
+
+
+<!-- clipboard -->
+
+  
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/clipboard.js/2.0.7/clipboard.min.js" crossorigin="anonymous"></script>
+  
+  <script type="text/javascript">
+  $(function() {
+    // copy-btn HTML
+    var btn = "<span class=\"btn-copy tooltipped tooltipped-sw\" aria-label=\"复制到粘贴板！\">";
+    btn += '<i class="fa-regular fa-clone"></i>';
+    btn += '</span>';
+    // mount it!
+    $(".highlight table").before(btn);
+    var clip = new ClipboardJS('.btn-copy', {
+      text: function(trigger) {
+        return Array.from(trigger.nextElementSibling.querySelectorAll('.code')).reduce((str,it)=>str+it.innerText+'\n','')
+      }
+    });
+    clip.on('success', function(e) {
+      e.trigger.setAttribute('aria-label', "复制成功！");
+      e.clearSelection();
+    })
+  })
+  </script>
+
+
+<script src="/cactus-theme/js/main.js"></script>
+
+<!-- search -->
+
+<!-- Baidu Analytics -->
+
+<!-- Cloudflare Analytics -->
+
+<!-- Disqus Comments -->
+
+<!-- utterances Comments -->
+
+
+<!-- hexo injector body_end start --><script type="text/javascript">
+  (function () {
+    var nodes = document.querySelectorAll('pre.mermaid');
+    if (!nodes.length || window.__hexoMermaidLoaded) return;
+
+    window.__hexoMermaidLoaded = true;
+
+    function renderMermaid () {
+      if (!window.mermaid) return;
+
+      window.mermaid.initialize({"startOnLoad":false,"theme":"default"});
+
+      if (typeof window.mermaid.run === 'function') {
+        window.mermaid.run({ nodes: Array.prototype.slice.call(nodes) });
+      } else if (typeof window.mermaid.init === 'function') {
+        window.mermaid.init(undefined, nodes);
+      }
+    }
+
+    if (window.mermaid) {
+      renderMermaid();
+      return;
+    }
+
+    var script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/mermaid@9.4.3/dist/mermaid.min.js';
+    script.onload = renderMermaid;
+    document.head.appendChild(script);
+  })();
+</script><!-- hexo injector body_end end --></body>
+</html>

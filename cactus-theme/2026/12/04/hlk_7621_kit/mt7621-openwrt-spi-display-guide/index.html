@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang=zh>
+<head>
+    <!-- so meta -->
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="HandheldFriendly" content="True">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <meta name="description" content="整理 MT7621 在 OpenWrt 上使用硬件 SPI 与软件 SPI（spi-gpio）点亮屏幕的完整思路，涵盖硬件片选、pinctrl 引脚复用排查、设备树 compatible 查找方法、MIPI DBI 与 fbtft 对比，以及 16MB Flash 下的选型建议。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型">
+<meta property="og:url" content="http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/index.html">
+<meta property="og:site_name" content="YJRQZ777">
+<meta property="og:description" content="整理 MT7621 在 OpenWrt 上使用硬件 SPI 与软件 SPI（spi-gpio）点亮屏幕的完整思路，涵盖硬件片选、pinctrl 引脚复用排查、设备树 compatible 查找方法、MIPI DBI 与 fbtft 对比，以及 16MB Flash 下的选型建议。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-04T03:01:08.000Z">
+<meta property="article:modified_time" content="2026-12-07T14:37:02.341Z">
+<meta property="article:author" content="yjrqz777">
+<meta property="article:tag" content="MT7621">
+<meta property="article:tag" content="OpenWrt">
+<meta property="article:tag" content="SPI">
+<meta property="article:tag" content="Linux内核">
+<meta property="article:tag" content="设备树">
+<meta property="article:tag" content="fbtft">
+<meta property="article:tag" content="DRM">
+<meta name="twitter:card" content="summary">
+    
+    
+      
+        
+          <link rel="shortcut icon" href="/cactus-theme/img/star.ico">
+        
+      
+      
+        
+          <link rel="icon" type="image/png" href="/cactus-theme/img/star.ico" sizes="192x192">
+        
+      
+      
+        
+          <link rel="apple-touch-icon" sizes="180x180" href="/cactus-theme/img/star.ico">
+        
+      
+    
+    <!-- title -->
+    <title>OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型</title>
+    <!-- async scripts -->
+    <!-- Google Analytics -->
+
+
+    <!-- Umami Analytics -->
+
+
+    <!-- styles -->
+    
+<link rel="stylesheet" href="/cactus-theme/css/style.css">
+
+    <!-- persian styles -->
+    
+    <!-- rss -->
+    
+    
+	<!-- mathjax -->
+	
+<meta name="generator" content="Hexo 6.3.0"></head>
+
+<body class="max-width mx-auto px3 ltr">
+    
+      <div id="header-post">
+  <a id="menu-icon" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="menu-icon-tablet" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="top-icon-tablet" href="#" aria-label="顶部" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');" style="display:none;"><i class="fa-solid fa-chevron-up fa-lg"></i></a>
+  <span id="menu">
+    <span id="nav">
+      <ul>
+        <!--
+       --><li><a href="/cactus-theme/">首页</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/about/">关于</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/archives/">归档</a></li><!--
+     --><!--
+       --><li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li><!--
+     -->
+      </ul>
+    </span>
+    <br/>
+    <span id="actions">
+      <ul>
+        
+        
+        <li><a class="icon" aria-label="下一篇" href="/cactus-theme/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/"><i class="fa-solid fa-chevron-right" aria-hidden="true" onmouseover="$('#i-next').toggle();" onmouseout="$('#i-next').toggle();"></i></a></li>
+        
+        <li><a class="icon" aria-label="返回顶部" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up" aria-hidden="true" onmouseover="$('#i-top').toggle();" onmouseout="$('#i-top').toggle();"></i></a></li>
+        <li><a class="icon" aria-label="分享文章" href="#"><i class="fa-solid fa-share-alt" aria-hidden="true" onmouseover="$('#i-share').toggle();" onmouseout="$('#i-share').toggle();" onclick="$('#share').toggle();return false;"></i></a></li>
+      </ul>
+      <span id="i-prev" class="info" style="display:none;">上一篇</span>
+      <span id="i-next" class="info" style="display:none;">下一篇</span>
+      <span id="i-top" class="info" style="display:none;">返回顶部</span>
+      <span id="i-share" class="info" style="display:none;">分享文章</span>
+    </span>
+    <br/>
+    <div id="share" style="display: none">
+      <ul>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.facebook.com/sharer.php?u=http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/"><i class="fab fa-facebook " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://twitter.com/share?url=http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/&text=OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型"><i class="fab fa-twitter " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.linkedin.com/shareArticle?url=http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/&title=OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型"><i class="fab fa-linkedin " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://pinterest.com/pin/create/bookmarklet/?url=http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/&is_video=false&description=OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型"><i class="fab fa-pinterest " aria-hidden="true"></i></a></li>
+  <li><a class="icon" href="mailto:?subject=OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型&body=Check out this article: http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/"><i class="fa-solid fa-envelope " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://getpocket.com/save?url=http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/&title=OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型"><i class="fab fa-get-pocket " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://reddit.com/submit?url=http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/&title=OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型"><i class="fab fa-reddit " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.stumbleupon.com/submit?url=http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/&title=OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型"><i class="fab fa-stumbleupon " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://digg.com/submit?url=http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/&title=OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型"><i class="fab fa-digg " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.tumblr.com/share/link?url=http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/&name=OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型&description=&lt;p&gt;在 OpenWrt 上用 MT7621 的 SPI 外设点亮一块小屏幕，核心流程只有三步：&lt;strong&gt;改设备树把屏幕和引脚挂到 SPI 总线上、勾选对应的 Linux 内核驱动并编译、在系统里往生成的设备节点写画面&lt;/strong&gt;。&lt;/p&gt;"><i class="fab fa-tumblr " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://news.ycombinator.com/submitlink?u=http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/&t=OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型"><i class="fab fa-hacker-news " aria-hidden="true"></i></a></li>
+</ul>
+
+    </div>
+    
+    
+      <div id="toc">
+        <ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81%E6%9C%AC%E6%96%87%E7%BC%A9%E5%86%99"><span class="toc-number">1.</span> <span class="toc-text">一、本文缩写</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81%E6%80%BB%E4%BD%93%E8%B7%AF%E7%BA%BF%EF%BC%9A%E4%B8%89%E6%9D%A1%E7%82%B9%E4%BA%AE%E8%B7%AF%E5%BE%84"><span class="toc-number">2.</span> <span class="toc-text">二、总体路线：三条点亮路径</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81%E7%A1%AC%E4%BB%B6%E6%8E%A5%E7%BA%BF%E4%B8%8E-MT7621-%E7%89%87%E9%80%89"><span class="toc-number">3.</span> <span class="toc-text">三、硬件接线与 MT7621 片选</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81MT7621-%E7%9A%84-pinctrl%EF%BC%88%E5%BC%95%E8%84%9A%E5%A4%8D%E7%94%A8%EF%BC%89"><span class="toc-number">4.</span> <span class="toc-text">四、MT7621 的 pinctrl（引脚复用）</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E6%BA%90%E7%A0%81%E4%B8%8E%E6%9D%BF%E7%BA%A7-DTS"><span class="toc-number">4.1.</span> <span class="toc-text">1. 源码与板级 DTS</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E7%B3%BB%E7%BB%9F%E8%BF%90%E8%A1%8C%E6%97%B6%E5%AE%9E%E6%97%B6%E5%8D%A0%E7%94%A8"><span class="toc-number">4.2.</span> <span class="toc-text">2. 系统运行时实时占用</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81compatible-%E4%B8%8E%E9%A9%B1%E5%8A%A8%E5%8C%B9%E9%85%8D"><span class="toc-number">5.</span> <span class="toc-text">五、compatible 与驱动匹配</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E9%A9%B1%E5%8A%A8%E5%BD%92%E5%B1%9E%E4%B8%8E%E5%8C%B9%E9%85%8D%E6%9C%BA%E5%88%B6"><span class="toc-number">5.1.</span> <span class="toc-text">1. 驱动归属与匹配机制</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E5%91%BD%E5%90%8D%E6%A0%BC%E5%BC%8F%E4%B8%8E%E5%B8%B8%E8%A7%81%E5%8E%82%E5%95%86%E5%89%8D%E7%BC%80"><span class="toc-number">5.2.</span> <span class="toc-text">2. 命名格式与常见厂商前缀</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-compatible%E3%80%81%E8%AE%BE%E5%A4%87%E6%A0%91%E5%B1%9E%E6%80%A7%E4%B8%8E%E9%85%8D%E7%BD%AE%E5%BC%80%E5%85%B3%E6%9F%A5%E6%89%BE%E6%96%B9%E6%B3%95"><span class="toc-number">5.3.</span> <span class="toc-text">3. compatible、设备树属性与配置开关查找方法</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-%E5%90%8C%E5%90%8D%E9%A9%B1%E5%8A%A8%E5%8C%BA%E5%88%86%EF%BC%9Apanel-sitronix-st7789v-c"><span class="toc-number">5.4.</span> <span class="toc-text">4. 同名驱动区分：panel-sitronix-st7789v.c</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AD%E3%80%81%E8%BD%AF%E4%BB%B6-SPI%EF%BC%88spi-gpio%EF%BC%89%E9%85%8D%E7%BD%AE"><span class="toc-number">6.</span> <span class="toc-text">六、软件 SPI（spi-gpio）配置</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E9%A9%B1%E5%8A%A8%E5%8B%BE%E9%80%89%E4%B8%8E%E5%BC%95%E8%84%9A%E5%87%86%E5%A4%87"><span class="toc-number">6.1.</span> <span class="toc-text">1. 驱动勾选与引脚准备</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-DTS-%E8%8A%82%E7%82%B9%E9%85%8D%E7%BD%AE"><span class="toc-number">6.2.</span> <span class="toc-text">2. DTS 节点配置</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E8%BD%AF%E4%BB%B6-SPI-%E6%B3%A8%E6%84%8F%E4%BA%8B%E9%A1%B9"><span class="toc-number">6.3.</span> <span class="toc-text">3. 软件 SPI 注意事项</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%83%E3%80%81MIPI-DBI-%E5%8D%8F%E8%AE%AE%E5%88%86%E7%B1%BB%E4%B8%8E-fbtft-%E5%AE%9A%E4%BD%8D"><span class="toc-number">7.</span> <span class="toc-text">七、MIPI DBI 协议分类与 fbtft 定位</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AB%E3%80%81fbtft-%E4%B8%8E-DRM-%E7%BA%AF-SPI-%E5%AF%B9%E6%AF%94"><span class="toc-number">8.</span> <span class="toc-text">八、fbtft 与 DRM 纯 SPI 对比</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B9%9D%E3%80%8116MB-Flash-%E8%B7%AF%E7%94%B1%E5%99%A8%E9%80%89%E5%9E%8B%E4%B8%8E%E5%AE%9E%E8%B7%B5"><span class="toc-number">9.</span> <span class="toc-text">九、16MB Flash 路由器选型与实践</span></a></li></ol>
+      </div>
+    
+  </span>
+</div>
+
+    
+    <div class="content index py4 ">
+        
+        <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+  <header>
+    
+    <h1 class="posttitle p-name" itemprop="name headline">
+        OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型
+    </h1>
+
+
+
+    <div class="meta">
+      <span class="author p-author h-card" itemprop="author" itemscope itemtype="http://schema.org/Person">
+        <span class="p-name" itemprop="name">yjrqz777</span>
+      </span>
+      
+    <div class="postdate">
+      
+        <time datetime="2026-12-04T03:01:08.000Z" class="dt-published" itemprop="datePublished">2026-12-04</time>
+        
+      
+    </div>
+
+
+      
+    <div class="article-category">
+        <i class="fa-solid fa-archive"></i>
+        <a class="category-link" href="/cactus-theme/categories/%E5%B5%8C%E5%85%A5%E5%BC%8F/">嵌入式</a>
+    </div>
+
+
+      
+    <div class="article-tag">
+        <i class="fa-solid fa-tag"></i>
+        <a class="p-category" href="/cactus-theme/tags/DRM/" rel="tag">DRM</a>, <a class="p-category" href="/cactus-theme/tags/Linux%E5%86%85%E6%A0%B8/" rel="tag">Linux内核</a>, <a class="p-category" href="/cactus-theme/tags/MT7621/" rel="tag">MT7621</a>, <a class="p-category" href="/cactus-theme/tags/OpenWrt/" rel="tag">OpenWrt</a>, <a class="p-category" href="/cactus-theme/tags/SPI/" rel="tag">SPI</a>, <a class="p-category" href="/cactus-theme/tags/fbtft/" rel="tag">fbtft</a>, <a class="p-category" href="/cactus-theme/tags/%E8%AE%BE%E5%A4%87%E6%A0%91/" rel="tag">设备树</a>
+    </div>
+
+
+    </div>
+  </header>
+  
+
+  <div class="content e-content" itemprop="articleBody">
+    <p>在 OpenWrt 上用 MT7621 的 SPI 外设点亮一块小屏幕，核心流程只有三步：<strong>改设备树把屏幕和引脚挂到 SPI 总线上、勾选对应的 Linux 内核驱动并编译、在系统里往生成的设备节点写画面</strong>。</p>
+<span id="more"></span>
+
+<h2 id="一、本文缩写"><a href="#一、本文缩写" class="headerlink" title="一、本文缩写"></a>一、本文缩写</h2><table>
+<thead>
+<tr>
+<th>缩写</th>
+<th>英文全称</th>
+<th>中文与说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>SPI</strong></td>
+<td>Serial Peripheral Interface</td>
+<td>串行外设接口，常见通信总线，包含 <code>SCLK</code>（时钟）、<code>MOSI</code>（主发从收）、<code>MISO</code>（主收从发）、<code>CS</code>（片选）</td>
+</tr>
+<tr>
+<td><strong>GPIO</strong></td>
+<td>General-Purpose Input&#x2F;Output</td>
+<td>通用输入输出引脚，可由软件控制高低电平</td>
+</tr>
+<tr>
+<td><strong>pinctrl</strong></td>
+<td>Pin Control</td>
+<td>引脚复用控制，内核决定物理引脚用作外设功能还是普通 GPIO 的子系统</td>
+</tr>
+<tr>
+<td><strong>DTS &#x2F; DTSI</strong></td>
+<td>Device Tree Source &#x2F; Include</td>
+<td>设备树源文件 &#x2F; 头文件，用于向内核描述板载外设与引脚连接</td>
+</tr>
+<tr>
+<td><strong>DC &#x2F; RST &#x2F; BLK</strong></td>
+<td>Data&#x2F;Command、Reset、Backlight</td>
+<td>SPI 彩屏附加控制线，分别控制命令&#x2F;数据切换、硬件复位和背光</td>
+</tr>
+<tr>
+<td><strong>FB &#x2F; fbtft</strong></td>
+<td>Framebuffer &#x2F; Framebuffer TFT</td>
+<td>帧缓冲 &#x2F; TFT 小屏帧缓冲驱动；Linux 传统显示接口（<code>/dev/fb0</code>），<code>fbtft</code> 是将 SPI 小彩屏接入 <code>/dev/fb0</code> 的老牌驱动合集</td>
+</tr>
+<tr>
+<td><strong>DRM</strong></td>
+<td>Direct Rendering Manager</td>
+<td>直接渲染管理器，Linux 现代主线图形显示框架（<code>/dev/dri/card0</code>，可兼容提供 <code>/dev/fb0</code>）</td>
+</tr>
+<tr>
+<td><strong>MIPI DBI</strong></td>
+<td>MIPI Display Bus Interface</td>
+<td>移动行业处理器接口 - 显示总线接口，面向自带显存小屏的总线标准，其中 Type C 为 SPI 接法</td>
+</tr>
+<tr>
+<td><strong>DPI &#x2F; DSI</strong></td>
+<td>Display Pixel &#x2F; Serial Interface</td>
+<td>MIPI 的另外两种屏幕接口：DPI 为 RGB 并行视频流接口，DSI 为高速差分排线接口</td>
+</tr>
+<tr>
+<td><strong>LVGL</strong></td>
+<td>Light and Versatile Graphics Library</td>
+<td>轻量级嵌入式图形库，适合小 Flash 设备用 C 语言绘制界面</td>
+</tr>
+<tr>
+<td><strong>SquashFS</strong></td>
+<td>Squash File System</td>
+<td>只读压缩文件系统，OpenWrt 存放固件的高压缩率分区格式</td>
+</tr>
+</tbody></table>
+<h2 id="二、总体路线：三条点亮路径"><a href="#二、总体路线：三条点亮路径" class="headerlink" title="二、总体路线：三条点亮路径"></a>二、总体路线：三条点亮路径</h2><p>具体选择哪条路线，取决于屏幕主控芯片（如 ST7789、ILI9341、SSD1306）和路由器 Flash 空间：</p>
+<ol>
+<li><strong>内核 <code>fbtft</code> 驱动</strong>：系统直接生成 <code>/dev/fb0</code>，体积小、常见屏开箱即亮，适合小闪存路由。</li>
+<li><strong>内核新版 DRM 纯 SPI 驱动（如 <code>panel-mipi-dbi</code>）</strong>：内核主线长期维护、调校灵活，生成 <code>/dev/dri/card0</code>（开启兼容项后同时提供 <code>/dev/fb0</code>），但 Flash 和内存占用较大。</li>
+<li><strong>用户态 <code>spidev</code> 驱动</strong>：内核仅提供 <code>/dev/spidev0.1</code> 通道，由用户态程序自行发送初始化序列与像素数据，内核占用最小，适合冷门屏或黑白 OLED。</li>
+</ol>
+<h2 id="三、硬件接线与-MT7621-片选"><a href="#三、硬件接线与-MT7621-片选" class="headerlink" title="三、硬件接线与 MT7621 片选"></a>三、硬件接线与 MT7621 片选</h2><ol>
+<li><strong>避开 CS0</strong>：MT7621 硬件 <code>spi0</code> 的片选 0（<code>CS0</code>）通常被系统 Flash 占用，屏幕必须接 <code>CS1</code>，或使用空闲 GPIO 通过 <code>cs-gpios</code> 做软件片选。</li>
+<li><strong>控制线与模拟 SPI</strong>：除 SPI 线（<code>SCLK</code>、<code>MOSI</code>、<code>CS</code>，屏幕不回传数据时可不接 <code>MISO</code>）外，彩色小屏通常需要 <code>DC</code>、<code>RST</code> 两根 GPIO，以及 <code>BLK</code>（可直接接 3.3V 常亮）。若未接硬件 SPI 引脚，可在设备树中改用 <code>spi-gpio</code> 走软件模拟 SPI（刷屏速度较慢）。</li>
+<li><strong>硬件排查要点</strong>：<ul>
+<li>杜邦线飞线抗干扰差，SPI 频率建议先设为 10MHz 到 20MHz，点亮稳定后再调高。</li>
+<li>部分无 CS 引脚的 ST7789 模块必须工作在 SPI Mode 3，需在设备树子节点中加上 <code>spi-cpol;</code> 和 <code>spi-cpha;</code>。</li>
+<li>点亮背光后若出现重启或花屏，优先排查 3.3V 供电带载能力。</li>
+</ul>
+</li>
+</ol>
+<h2 id="四、MT7621-的-pinctrl（引脚复用）"><a href="#四、MT7621-的-pinctrl（引脚复用）" class="headerlink" title="四、MT7621 的 pinctrl（引脚复用）"></a>四、MT7621 的 pinctrl（引脚复用）</h2><p>MT7621 的引脚复用<strong>按引脚组（<code>group</code>）切换，而非按单根引脚切换</strong>。要将某根脚释放为普通 GPIO，必须把其所属的整个 <code>group</code> 设为 <code>function = &quot;gpio&quot;</code>。</p>
+<h3 id="1-源码与板级-DTS"><a href="#1-源码与板级-DTS" class="headerlink" title="1. 源码与板级 DTS"></a>1. 源码与板级 DTS</h3><ul>
+<li><strong>引脚分组表</strong>：查看内核源码 <code>drivers/pinctrl/ralink/pinctrl-mt7621.c</code>（老版本内核位于 <code>arch/mips/ralink/mt7621.c</code>），确认目标引脚所属的 <code>group</code> 名与支持的功能（常见可释放组包括 <code>jtag</code>、<code>uart2</code>、<code>uart3</code>、<code>i2c</code>、<code>wdt</code> 等，具体 GPIO 编号以所用内核源码为准）。</li>
+<li><strong>板级默认配置</strong>：在板级 <code>.dts</code> 中检索 <code>&amp;state_default</code>：</li>
+</ul>
+<figure class="highlight dts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="variable">&amp;state_default</span> <span class="punctuation">&#123;</span></span><br><span class="line">	<span class="title class_">gpio</span> <span class="punctuation">&#123;</span></span><br><span class="line">		<span class="attr">groups</span> <span class="operator">=</span> <span class="string">&quot;jtag&quot;</span>, <span class="string">&quot;uart2&quot;</span>, <span class="string">&quot;wdt&quot;</span><span class="punctuation">;</span></span><br><span class="line">		<span class="attr">function</span> <span class="operator">=</span> <span class="string">&quot;gpio&quot;</span><span class="punctuation">;</span></span><br><span class="line">	<span class="punctuation">&#125;;</span></span><br><span class="line"><span class="punctuation">&#125;;</span></span><br></pre></td></tr></table></figure>
+
+<blockquote>
+<p><strong>注意</strong>：即使在 <code>&amp;state_default</code> 中将某组切为 <code>gpio</code>，只要 <code>.dts</code> 或其引用的 <code>.dtsi</code> 中仍存在对应外设节点（例如 <code>&amp;uart2 &#123; status = &quot;okay&quot;; &#125;;</code>），驱动加载时仍会抢占引脚；不用的外设必须显式设为 <code>status = &quot;disabled&quot;</code>。</p>
+</blockquote>
+<h3 id="2-系统运行时实时占用"><a href="#2-系统运行时实时占用" class="headerlink" title="2. 系统运行时实时占用"></a>2. 系统运行时实时占用</h3><p>在已开启 <code>debugfs</code>（OpenWrt 默认开启）的路由器终端中，可直接查看内核当前的真实分配。</p>
+<p>查看各引脚当前复用功能与绑定驱动（<code>UNCLAIMED</code> 表示未被驱动占用）：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">cat</span> /sys/kernel/debug/pinctrl/*/pinmux-pins</span><br></pre></td></tr></table></figure>
+
+<p>查看已被 LED、按键等内核驱动申请走的 GPIO：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">cat</span> /sys/kernel/debug/gpio</span><br></pre></td></tr></table></figure>
+
+<h2 id="五、compatible-与驱动匹配"><a href="#五、compatible-与驱动匹配" class="headerlink" title="五、compatible 与驱动匹配"></a>五、compatible 与驱动匹配</h2><h3 id="1-驱动归属与匹配机制"><a href="#1-驱动归属与匹配机制" class="headerlink" title="1. 驱动归属与匹配机制"></a>1. 驱动归属与匹配机制</h3><ul>
+<li>屏幕驱动、SPI 控制器驱动、GPIO 驱动均位于 <strong>Linux 内核源码的 <code>drivers/</code> 目录</strong>，并非 OpenWrt 自写。</li>
+<li>OpenWrt 负责拉取内核、应用平台补丁，并通过 <code>make menuconfig</code> &#x2F; <code>make kernel_menuconfig</code> 控制驱动编入方式与打包。</li>
+<li><strong>仅在 DTS 中填写 <code>compatible</code> 不会自动启用驱动</strong>：驱动必须已编进内核或加载为 <code>.ko</code> 模块，且设备树中的 <code>compatible</code> 字符串与驱动匹配表一字不差，内核才会绑定并初始化设备。</li>
+</ul>
+<h3 id="2-命名格式与常见厂商前缀"><a href="#2-命名格式与常见厂商前缀" class="headerlink" title="2. 命名格式与常见厂商前缀"></a>2. 命名格式与常见厂商前缀</h3><p><code>compatible</code> 统一采用 <code>&quot;厂商前缀,芯片型号&quot;</code> 格式，官方前缀列表位于内核源码 <code>Documentation/devicetree/bindings/vendor-prefixes.yaml</code>：</p>
+<ul>
+<li><code>sitronix,st7789v</code>：<code>sitronix</code> 为台湾矽创电子（读作 xī chuàng），ST7789 &#x2F; ST7735 均出自该公司。</li>
+<li><code>ilitek,ili9341</code>：<code>ilitek</code> 为奕力科技。</li>
+<li><code>solomon,ssd1306</code>：<code>solomon</code> 为晶门科技。</li>
+</ul>
+<h3 id="3-compatible、设备树属性与配置开关查找方法"><a href="#3-compatible、设备树属性与配置开关查找方法" class="headerlink" title="3. compatible、设备树属性与配置开关查找方法"></a>3. compatible、设备树属性与配置开关查找方法</h3><p>直接以<strong>与 OpenWrt 固件一致的 Linux 内核版本源码</strong>为准（本地无源码时，可通过在线检索站 Elixir Bootlin 切换至对应内核版本查询）：</p>
+<ol>
+<li>**驱动 <code>compatible</code>**：在 <code>drivers/</code> 下搜索芯片型号打开 <code>.c</code> 文件，查看末尾 <code>of_device_id</code> 数组中的 <code>.compatible</code>（<code>fbtft</code> 驱动则看 <code>FBTFT_REGISTER_DRIVER</code> 宏）。</li>
+<li><strong>设备树属性与范例</strong>：查阅 <code>Documentation/devicetree/bindings/display/</code> 下对应的 <code>.yaml</code> 或 <code>.txt</code> 文档，文档末尾通常附带 <code>examples:</code> 示例。</li>
+<li><strong>内核配置开关</strong>：查看该 <code>.c</code> 文件同目录的 <code>Makefile</code>，定位其绑定的 <code>CONFIG_XXX</code> 项；在 <code>menuconfig</code> 界面按 <code>/</code> 搜索该项即可看到准确菜单路径与依赖。</li>
+</ol>
+<h3 id="4-同名驱动区分：panel-sitronix-st7789v-c"><a href="#4-同名驱动区分：panel-sitronix-st7789v-c" class="headerlink" title="4. 同名驱动区分：panel-sitronix-st7789v.c"></a>4. 同名驱动区分：<code>panel-sitronix-st7789v.c</code></h3><p>内核中存在<strong>两个</strong>均声明 <code>&quot;sitronix,st7789v&quot;</code> 的驱动，适用硬件完全不同：</p>
+<ul>
+<li>**<code>drivers/gpu/drm/panel/panel-sitronix-st7789v.c</code>**（对应 <code>bindings/display/panel/sitronix,st7789v.yaml</code>）：面向 <strong>SPI 发配置命令 + RGB 并口（MIPI DPI）持续推画面</strong>的混合模组（通常为 30 到 40 针排线）。MT7621 无专用 RGB 显示控制器，此驱动无法点亮纯 SPI 小屏。</li>
+<li><strong>纯 SPI 小屏对应驱动</strong>：<ul>
+<li><code>fbtft</code> 路线：<code>drivers/staging/fbtft/fb_st7789v.c</code>（配置项 <code>FB_TFT_ST7789V</code>），属性解析参考同目录 <code>fbtft-core.c</code>。</li>
+<li>DRM 纯 SPI 路线：<code>drivers/gpu/drm/tiny/panel-mipi-dbi.c</code>，属性与范例见 <code>Documentation/devicetree/bindings/display/panel/panel-mipi-dbi-spi.yaml</code>（<code>compatible</code> 写 <code>panel-mipi-dbi-spi</code>，配合 <code>/lib/firmware/</code> 下的初始化 <code>.bin</code> 文件）。</li>
+</ul>
+</li>
+</ul>
+<p>以 ST7789V 通过 <code>fbtft</code> 挂载在 <code>spi0</code> 的 <code>CS1</code> 为例，DTS 子节点结构如下：</p>
+<figure class="highlight dts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line"><span class="variable">&amp;spi0</span> <span class="punctuation">&#123;</span></span><br><span class="line">	<span class="attr">status</span> <span class="operator">=</span> <span class="string">&quot;okay&quot;</span><span class="punctuation">;</span></span><br><span class="line"></span><br><span class="line">	<span class="title class_">display@1</span> <span class="punctuation">&#123;</span></span><br><span class="line">		<span class="attr">compatible</span> <span class="operator">=</span> <span class="string">&quot;sitronix,st7789v&quot;</span><span class="punctuation">;</span></span><br><span class="line">		<span class="attr">reg</span> <span class="operator">=</span> <span class="params">&lt;<span class="number">1</span>&gt;</span><span class="punctuation">;</span></span><br><span class="line">		<span class="attr">spi-max-frequency</span> <span class="operator">=</span> <span class="params">&lt;<span class="number">20000000</span>&gt;</span><span class="punctuation">;</span></span><br><span class="line">		<span class="attr">buswidth</span> <span class="operator">=</span> <span class="params">&lt;<span class="number">8</span>&gt;</span><span class="punctuation">;</span></span><br><span class="line">		<span class="attr">dc-gpios</span> <span class="operator">=</span> <span class="params">&lt;<span class="variable">&amp;gpio</span> <span class="number">14</span> GPIO_ACTIVE_HIGH&gt;</span><span class="punctuation">;</span></span><br><span class="line">		<span class="attr">reset-gpios</span> <span class="operator">=</span> <span class="params">&lt;<span class="variable">&amp;gpio</span> <span class="number">15</span> GPIO_ACTIVE_LOW&gt;</span><span class="punctuation">;</span></span><br><span class="line">		<span class="attr">rotate</span> <span class="operator">=</span> <span class="params">&lt;<span class="number">0</span>&gt;</span><span class="punctuation">;</span></span><br><span class="line">	<span class="punctuation">&#125;;</span></span><br><span class="line"><span class="punctuation">&#125;;</span></span><br></pre></td></tr></table></figure>
+
+<blockquote>
+<ul>
+<li>若改走 DRM <code>panel-mipi-dbi</code>，旋转属性名为 <code>rotation</code> 而非 <code>rotate</code>，具体字段以 <code>panel-mipi-dbi-spi.yaml</code> 为准。</li>
+<li>若改走用户态 <code>spidev</code>，将 <code>compatible</code> 改为 <code>rohm,dh2228fv</code>（避免新版内核直接写 <code>spidev</code> 触发警告），且无需在 DTS 中定义 <code>dc-gpios</code> 与 <code>reset-gpios</code>，交由用户态通过 <code>libgpiod</code> 控制。</li>
+</ul>
+</blockquote>
+<h2 id="六、软件-SPI（spi-gpio）配置"><a href="#六、软件-SPI（spi-gpio）配置" class="headerlink" title="六、软件 SPI（spi-gpio）配置"></a>六、软件 SPI（spi-gpio）配置</h2><p>当板载硬件 <code>spi0</code> 引脚未引出或布线不便时，可用空闲 GPIO 通过内核 <code>spi-gpio</code> 驱动模拟一条 SPI 总线。屏幕驱动与上层绘图程序无需修改，与硬件 SPI 完全一致。</p>
+<h3 id="1-驱动勾选与引脚准备"><a href="#1-驱动勾选与引脚准备" class="headerlink" title="1. 驱动勾选与引脚准备"></a>1. 驱动勾选与引脚准备</h3><ol>
+<li><strong>开启驱动</strong>：在 OpenWrt <code>make menuconfig</code> 中勾选 <code>Kernel modules -&gt; SPI Support -&gt; kmod-spi-gpio</code>（会自动启用内核 <code>CONFIG_SPI_GPIO</code> 与 <code>CONFIG_SPI_BITBANG</code>）；屏幕自身驱动（<code>fbtft</code>、<code>panel-mipi-dbi</code> 或 <code>kmod-spi-dev</code>）照常勾选。</li>
+<li><strong>释放引脚</strong>：准备 3 到 5 根空闲 GPIO（<code>SCLK</code>、<code>MOSI</code>、<code>CS</code>、<code>DC</code>、<code>RST</code>，只写不读时可省略 <code>MISO</code>），在 <code>&amp;state_default</code> 中把对应 <code>group</code> 切为 <code>function = &quot;gpio&quot;</code>，并禁用同组原外设节点。</li>
+</ol>
+<h3 id="2-DTS-节点配置"><a href="#2-DTS-节点配置" class="headerlink" title="2. DTS 节点配置"></a>2. DTS 节点配置</h3><p>在板级 <code>.dts</code> 根节点（<code>/ &#123; ... &#125;;</code>）下新建独立 <code>spi-gpio</code> 节点，将屏幕作为子节点挂载（不要写在 <code>&amp;spi0</code> 内）：</p>
+<figure class="highlight dts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><span class="line"><span class="title class_">spi-gpio</span> <span class="punctuation">&#123;</span></span><br><span class="line">	<span class="attr">compatible</span> <span class="operator">=</span> <span class="string">&quot;spi-gpio&quot;</span><span class="punctuation">;</span></span><br><span class="line">	<span class="meta">#address-cells = &lt;1&gt;;</span></span><br><span class="line">	<span class="meta">#size-cells = &lt;0&gt;;</span></span><br><span class="line"></span><br><span class="line">	<span class="attr">sck-gpios</span> <span class="operator">=</span> <span class="params">&lt;<span class="variable">&amp;gpio</span> <span class="number">13</span> GPIO_ACTIVE_HIGH&gt;</span><span class="punctuation">;</span></span><br><span class="line">	<span class="attr">mosi-gpios</span> <span class="operator">=</span> <span class="params">&lt;<span class="variable">&amp;gpio</span> <span class="number">14</span> GPIO_ACTIVE_HIGH&gt;</span><span class="punctuation">;</span></span><br><span class="line">	<span class="attr">cs-gpios</span> <span class="operator">=</span> <span class="params">&lt;<span class="variable">&amp;gpio</span> <span class="number">15</span> GPIO_ACTIVE_LOW&gt;</span><span class="punctuation">;</span></span><br><span class="line">	<span class="attr">num-chipselects</span> <span class="operator">=</span> <span class="params">&lt;<span class="number">1</span>&gt;</span><span class="punctuation">;</span></span><br><span class="line"></span><br><span class="line">	<span class="title class_">display@0</span> <span class="punctuation">&#123;</span></span><br><span class="line">		<span class="attr">compatible</span> <span class="operator">=</span> <span class="string">&quot;sitronix,st7789v&quot;</span><span class="punctuation">;</span></span><br><span class="line">		<span class="attr">reg</span> <span class="operator">=</span> <span class="params">&lt;<span class="number">0</span>&gt;</span><span class="punctuation">;</span></span><br><span class="line">		<span class="attr">spi-max-frequency</span> <span class="operator">=</span> <span class="params">&lt;<span class="number">10000000</span>&gt;</span><span class="punctuation">;</span></span><br><span class="line">		<span class="attr">buswidth</span> <span class="operator">=</span> <span class="params">&lt;<span class="number">8</span>&gt;</span><span class="punctuation">;</span></span><br><span class="line">		<span class="attr">dc-gpios</span> <span class="operator">=</span> <span class="params">&lt;<span class="variable">&amp;gpio</span> <span class="number">16</span> GPIO_ACTIVE_HIGH&gt;</span><span class="punctuation">;</span></span><br><span class="line">		<span class="attr">reset-gpios</span> <span class="operator">=</span> <span class="params">&lt;<span class="variable">&amp;gpio</span> <span class="number">17</span> GPIO_ACTIVE_LOW&gt;</span><span class="punctuation">;</span></span><br><span class="line">		<span class="attr">rotate</span> <span class="operator">=</span> <span class="params">&lt;<span class="number">0</span>&gt;</span><span class="punctuation">;</span></span><br><span class="line">	<span class="punctuation">&#125;;</span></span><br><span class="line"><span class="punctuation">&#125;;</span></span><br></pre></td></tr></table></figure>
+
+<ul>
+<li><code>reg = &lt;0&gt;</code> 对应 <code>cs-gpios</code> 中的第 1 根片选引脚（从 0 编号）。</li>
+<li>若改走用户态 <code>spidev</code>，将子节点 <code>compatible</code> 改为 <code>rohm,dh2228fv</code> 并移除 <code>dc-gpios</code>、<code>reset-gpios</code> 即可。</li>
+</ul>
+<h3 id="3-软件-SPI-注意事项"><a href="#3-软件-SPI-注意事项" class="headerlink" title="3. 软件 SPI 注意事项"></a>3. 软件 SPI 注意事项</h3><ul>
+<li><strong>新老内核属性名差异</strong>：较新内核使用 <code>sck-gpios</code> &#x2F; <code>mosi-gpios</code> &#x2F; <code>miso-gpios</code>，部分老内核使用旧名 <code>gpio-sck</code> &#x2F; <code>gpio-mosi</code> &#x2F; <code>gpio-miso</code>，具体以对应内核版本的 <code>Documentation/devicetree/bindings/spi/spi-gpio.yaml</code>（或 <code>.txt</code>）为准。</li>
+<li><strong>无 CS 引脚模块</strong>：若使用无 CS 脚的 7 针 ST7789 模组，省略 <code>cs-gpios</code> 并将 <code>num-chipselects</code> 设为 <code>&lt;0&gt;</code>，同时按屏幕要求在子节点添加 <code>spi-cpol;</code> 和 <code>spi-cpha;</code>。</li>
+<li><strong>速率与 CPU 占用</strong>：软件 SPI 靠 CPU 翻转 GPIO 电平模拟时钟，实际速率通常仅数 MHz（即便 <code>spi-max-frequency</code> 设得更高也无法达到），全屏刷新时 CPU 占用明显，适合黑白 OLED 或每秒刷新 1 到 3 次的状态监控屏，不适合高帧率动画。</li>
+</ul>
+<h2 id="七、MIPI-DBI-协议分类与-fbtft-定位"><a href="#七、MIPI-DBI-协议分类与-fbtft-定位" class="headerlink" title="七、MIPI DBI 协议分类与 fbtft 定位"></a>七、MIPI DBI 协议分类与 fbtft 定位</h2><ul>
+<li><strong>MIPI DBI 总线分类</strong>：MIPI DBI 针对自带显存的屏幕——主控仅在画面变化时发送命令和像素，屏幕依靠内部显存维持显示。按接口分为三类：<ul>
+<li><strong>Type A &#x2F; Type B</strong>：8 位或 16 位并口（6800 &#x2F; 8080）。</li>
+<li><strong>Type C</strong>：串行口（SPI）。带 <code>DC</code> 引脚的 4 线 SPI 彩屏对应 <strong>MIPI DBI Type C Option 3</strong>，内核通用驱动 <code>panel-mipi-dbi-spi</code> 即据此命名。</li>
+</ul>
+</li>
+<li><strong>fbtft 定位</strong>：社区早期为树莓派等嵌入式板卡编写的小屏驱动合集，将 SPI 彩屏直接映射为传统的 <code>/dev/fb0</code> 内存帧缓冲，现位于内核 <code>drivers/staging/</code>（历史过渡区）。</li>
+</ul>
+<h2 id="八、fbtft-与-DRM-纯-SPI-对比"><a href="#八、fbtft-与-DRM-纯-SPI-对比" class="headerlink" title="八、fbtft 与 DRM 纯 SPI 对比"></a>八、fbtft 与 DRM 纯 SPI 对比</h2><table>
+<thead>
+<tr>
+<th>对比维度</th>
+<th><code>fbtft</code>（传统帧缓冲）</th>
+<th>DRM 纯 SPI（如 <code>panel-mipi-dbi</code>）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>内核位置与维护</strong></td>
+<td><code>drivers/staging/</code>，仅最低限度维护</td>
+<td><code>drivers/gpu/drm/tiny/</code>，主线长期维护</td>
+</tr>
+<tr>
+<td><strong>固件体积（压缩后估算）</strong></td>
+<td>约 50KB 到 150KB</td>
+<td>约 300KB 到 600KB（需拉起整套 DRM 核心框架）</td>
+</tr>
+<tr>
+<td><strong>设备节点</strong></td>
+<td>仅 <code>/dev/fb0</code></td>
+<td><code>/dev/dri/card0</code>（开启 <code>DRM_FBDEV_EMULATION</code> 后同时提供 <code>/dev/fb0</code>）</td>
+</tr>
+<tr>
+<td><strong>画质与色彩</strong></td>
+<td>一致（均通过 SPI 发送 RGB565 等像素数据）</td>
+<td>一致</td>
+</tr>
+<tr>
+<td><strong>局部刷新机制</strong></td>
+<td>内存页脏检查（Deferred IO），改动单像素会重刷对应页覆盖的整几行全宽像素</td>
+<td>矩形区域局部刷新（Damage Clip），高频小区域刷新更省带宽</td>
+</tr>
+<tr>
+<td><strong>非标屏调校</strong></td>
+<td>初始化序列写死在 C 源码中，遇 240x240、135x240 等非标屏偏移&#x2F;反色时，常需改源码或配复杂 DTS <code>init</code> 序列</td>
+<td>初始化指令独立存为 <code>/lib/firmware/</code> 下的 <code>.bin</code> 文件，调参只需替换文件，免重编内核</td>
+</tr>
+</tbody></table>
+<p><strong>显示观感</strong>：用于 MT7621 路由器状态监控（每秒刷新 1 到 5 次，展示网速、负载、IP）时，两种驱动肉眼观感几乎无差异。</p>
+<h2 id="九、16MB-Flash-路由器选型与实践"><a href="#九、16MB-Flash-路由器选型与实践" class="headerlink" title="九、16MB Flash 路由器选型与实践"></a>九、16MB Flash 路由器选型与实践</h2><p>16MB Flash 安装 OpenWrt 基础系统与 LuCI 后剩余空间紧张，选型优先级如下：</p>
+<ol>
+<li>**首选 <code>fbtft</code>**：仅多占约 50KB 到 150KB，直接提供 <code>/dev/fb0</code>，兼顾省空间与开发效率。</li>
+<li><strong>极致省空间选 <code>spidev</code> + C 程序</strong>：内核仅需 <code>kmod-spi-dev</code>（几十 KB），配合交叉编译的轻量 C 程序总占用最低，适合黑白 OLED 或极简状态屏。</li>
+<li><strong>16MB 不建议硬上 DRM</strong>：DRM 框架偏重，易挤占配置与插件空间；Flash 达 32MB 及以上，或使用冷门私有初始化序列屏幕时，再优先选用 <code>panel-mipi-dbi</code>。</li>
+</ol>
+<p><strong>两项省空间实践</strong>：</p>
+<ul>
+<li><strong>放弃 Python 绘图</strong>：<code>python3</code> 加 Pillow 体积轻松超过 10MB，16MB Flash 无法容纳；改用 <strong>C 语言交叉编译</strong>直接写 <code>/dev/fb0</code>，或使用精简裁剪后的 LVGL。</li>
+<li><strong>驱动与显示程序直接编进固件</strong>：编入固件后会进入高压缩率的 SquashFS，比刷机后通过 <code>opkg</code> 安装节省近一半空间；开启 <code>fbtft</code> 时只勾选目标主控芯片的单个驱动。</li>
+</ul>
+
+  </div>
+</article>
+
+
+
+        
+          <div id="footer-post-container">
+  <div id="footer-post">
+
+    <div id="nav-footer" style="display: none">
+      <ul>
+        
+          <li><a href="/cactus-theme/">首页</a></li>
+        
+          <li><a href="/cactus-theme/about/">关于</a></li>
+        
+          <li><a href="/cactus-theme/archives/">归档</a></li>
+        
+          <li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li>
+        
+      </ul>
+    </div>
+
+    
+    
+      <div id="toc-footer" style="display: none">
+        <ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81%E6%9C%AC%E6%96%87%E7%BC%A9%E5%86%99"><span class="toc-number">1.</span> <span class="toc-text">一、本文缩写</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81%E6%80%BB%E4%BD%93%E8%B7%AF%E7%BA%BF%EF%BC%9A%E4%B8%89%E6%9D%A1%E7%82%B9%E4%BA%AE%E8%B7%AF%E5%BE%84"><span class="toc-number">2.</span> <span class="toc-text">二、总体路线：三条点亮路径</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81%E7%A1%AC%E4%BB%B6%E6%8E%A5%E7%BA%BF%E4%B8%8E-MT7621-%E7%89%87%E9%80%89"><span class="toc-number">3.</span> <span class="toc-text">三、硬件接线与 MT7621 片选</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81MT7621-%E7%9A%84-pinctrl%EF%BC%88%E5%BC%95%E8%84%9A%E5%A4%8D%E7%94%A8%EF%BC%89"><span class="toc-number">4.</span> <span class="toc-text">四、MT7621 的 pinctrl（引脚复用）</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E6%BA%90%E7%A0%81%E4%B8%8E%E6%9D%BF%E7%BA%A7-DTS"><span class="toc-number">4.1.</span> <span class="toc-text">1. 源码与板级 DTS</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E7%B3%BB%E7%BB%9F%E8%BF%90%E8%A1%8C%E6%97%B6%E5%AE%9E%E6%97%B6%E5%8D%A0%E7%94%A8"><span class="toc-number">4.2.</span> <span class="toc-text">2. 系统运行时实时占用</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81compatible-%E4%B8%8E%E9%A9%B1%E5%8A%A8%E5%8C%B9%E9%85%8D"><span class="toc-number">5.</span> <span class="toc-text">五、compatible 与驱动匹配</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E9%A9%B1%E5%8A%A8%E5%BD%92%E5%B1%9E%E4%B8%8E%E5%8C%B9%E9%85%8D%E6%9C%BA%E5%88%B6"><span class="toc-number">5.1.</span> <span class="toc-text">1. 驱动归属与匹配机制</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E5%91%BD%E5%90%8D%E6%A0%BC%E5%BC%8F%E4%B8%8E%E5%B8%B8%E8%A7%81%E5%8E%82%E5%95%86%E5%89%8D%E7%BC%80"><span class="toc-number">5.2.</span> <span class="toc-text">2. 命名格式与常见厂商前缀</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-compatible%E3%80%81%E8%AE%BE%E5%A4%87%E6%A0%91%E5%B1%9E%E6%80%A7%E4%B8%8E%E9%85%8D%E7%BD%AE%E5%BC%80%E5%85%B3%E6%9F%A5%E6%89%BE%E6%96%B9%E6%B3%95"><span class="toc-number">5.3.</span> <span class="toc-text">3. compatible、设备树属性与配置开关查找方法</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-%E5%90%8C%E5%90%8D%E9%A9%B1%E5%8A%A8%E5%8C%BA%E5%88%86%EF%BC%9Apanel-sitronix-st7789v-c"><span class="toc-number">5.4.</span> <span class="toc-text">4. 同名驱动区分：panel-sitronix-st7789v.c</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AD%E3%80%81%E8%BD%AF%E4%BB%B6-SPI%EF%BC%88spi-gpio%EF%BC%89%E9%85%8D%E7%BD%AE"><span class="toc-number">6.</span> <span class="toc-text">六、软件 SPI（spi-gpio）配置</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E9%A9%B1%E5%8A%A8%E5%8B%BE%E9%80%89%E4%B8%8E%E5%BC%95%E8%84%9A%E5%87%86%E5%A4%87"><span class="toc-number">6.1.</span> <span class="toc-text">1. 驱动勾选与引脚准备</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-DTS-%E8%8A%82%E7%82%B9%E9%85%8D%E7%BD%AE"><span class="toc-number">6.2.</span> <span class="toc-text">2. DTS 节点配置</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E8%BD%AF%E4%BB%B6-SPI-%E6%B3%A8%E6%84%8F%E4%BA%8B%E9%A1%B9"><span class="toc-number">6.3.</span> <span class="toc-text">3. 软件 SPI 注意事项</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%83%E3%80%81MIPI-DBI-%E5%8D%8F%E8%AE%AE%E5%88%86%E7%B1%BB%E4%B8%8E-fbtft-%E5%AE%9A%E4%BD%8D"><span class="toc-number">7.</span> <span class="toc-text">七、MIPI DBI 协议分类与 fbtft 定位</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AB%E3%80%81fbtft-%E4%B8%8E-DRM-%E7%BA%AF-SPI-%E5%AF%B9%E6%AF%94"><span class="toc-number">8.</span> <span class="toc-text">八、fbtft 与 DRM 纯 SPI 对比</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B9%9D%E3%80%8116MB-Flash-%E8%B7%AF%E7%94%B1%E5%99%A8%E9%80%89%E5%9E%8B%E4%B8%8E%E5%AE%9E%E8%B7%B5"><span class="toc-number">9.</span> <span class="toc-text">九、16MB Flash 路由器选型与实践</span></a></li></ol>
+      </div>
+    
+
+    <div id="share-footer" style="display: none">
+      <ul>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.facebook.com/sharer.php?u=http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/"><i class="fab fa-facebook fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://twitter.com/share?url=http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/&text=OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型"><i class="fab fa-twitter fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.linkedin.com/shareArticle?url=http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/&title=OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型"><i class="fab fa-linkedin fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://pinterest.com/pin/create/bookmarklet/?url=http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/&is_video=false&description=OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型"><i class="fab fa-pinterest fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" href="mailto:?subject=OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型&body=Check out this article: http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/"><i class="fa-solid fa-envelope fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://getpocket.com/save?url=http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/&title=OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型"><i class="fab fa-get-pocket fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://reddit.com/submit?url=http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/&title=OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型"><i class="fab fa-reddit fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.stumbleupon.com/submit?url=http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/&title=OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型"><i class="fab fa-stumbleupon fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://digg.com/submit?url=http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/&title=OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型"><i class="fab fa-digg fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.tumblr.com/share/link?url=http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/&name=OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型&description=&lt;p&gt;在 OpenWrt 上用 MT7621 的 SPI 外设点亮一块小屏幕，核心流程只有三步：&lt;strong&gt;改设备树把屏幕和引脚挂到 SPI 总线上、勾选对应的 Linux 内核驱动并编译、在系统里往生成的设备节点写画面&lt;/strong&gt;。&lt;/p&gt;"><i class="fab fa-tumblr fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://news.ycombinator.com/submitlink?u=http://example.com/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/&t=OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型"><i class="fab fa-hacker-news fa-lg" aria-hidden="true"></i></a></li>
+</ul>
+
+    </div>
+
+    <div id="actions-footer">
+        <a id="menu" class="icon" href="#" onclick="$('#nav-footer').toggle();return false;"><i class="fa-solid fa-bars fa-lg" aria-hidden="true"></i> 菜单</a>
+        
+          <a id="toc" class="icon" href="#" onclick="$('#toc-footer').toggle();return false;"><i class="fa-solid fa-list fa-lg" aria-hidden="true"></i> 目录</a>
+        
+        <a id="share" class="icon" href="#" onclick="$('#share-footer').toggle();return false;"><i class="fa-solid fa-share-alt fa-lg" aria-hidden="true"></i> 分享</a>
+        <a id="top" style="display:none" class="icon" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up fa-lg" aria-hidden="true"></i> 返回顶部</a>
+    </div>
+
+  </div>
+</div>
+
+        
+        <footer id="footer">
+  <div class="footer-left">
+    Copyright &copy;
+    
+    
+    2016-2026
+    yjrqz777
+  </div>
+  <div class="footer-right">
+    <nav>
+      <ul>
+        <!--
+       --><li><a href="/cactus-theme/">首页</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/about/">关于</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/archives/">归档</a></li><!--
+     --><!--
+       --><li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li><!--
+     -->
+      </ul>
+    </nav>
+  </div>
+</footer>
+
+    </div>
+    <!-- styles -->
+
+
+
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" onload="this.onload=null;this.rel='stylesheet'"/>
+
+
+    <!-- jquery -->
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous"></script>
+
+
+
+
+<!-- clipboard -->
+
+  
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/clipboard.js/2.0.7/clipboard.min.js" crossorigin="anonymous"></script>
+  
+  <script type="text/javascript">
+  $(function() {
+    // copy-btn HTML
+    var btn = "<span class=\"btn-copy tooltipped tooltipped-sw\" aria-label=\"复制到粘贴板！\">";
+    btn += '<i class="fa-regular fa-clone"></i>';
+    btn += '</span>';
+    // mount it!
+    $(".highlight table").before(btn);
+    var clip = new ClipboardJS('.btn-copy', {
+      text: function(trigger) {
+        return Array.from(trigger.nextElementSibling.querySelectorAll('.code')).reduce((str,it)=>str+it.innerText+'\n','')
+      }
+    });
+    clip.on('success', function(e) {
+      e.trigger.setAttribute('aria-label', "复制成功！");
+      e.clearSelection();
+    })
+  })
+  </script>
+
+
+<script src="/cactus-theme/js/main.js"></script>
+
+<!-- search -->
+
+<!-- Baidu Analytics -->
+
+<!-- Cloudflare Analytics -->
+
+<!-- Disqus Comments -->
+
+<!-- utterances Comments -->
+
+
+<!-- hexo injector body_end start --><script type="text/javascript">
+  (function () {
+    var nodes = document.querySelectorAll('pre.mermaid');
+    if (!nodes.length || window.__hexoMermaidLoaded) return;
+
+    window.__hexoMermaidLoaded = true;
+
+    function renderMermaid () {
+      if (!window.mermaid) return;
+
+      window.mermaid.initialize({"startOnLoad":false,"theme":"default"});
+
+      if (typeof window.mermaid.run === 'function') {
+        window.mermaid.run({ nodes: Array.prototype.slice.call(nodes) });
+      } else if (typeof window.mermaid.init === 'function') {
+        window.mermaid.init(undefined, nodes);
+      }
+    }
+
+    if (window.mermaid) {
+      renderMermaid();
+      return;
+    }
+
+    var script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/mermaid@9.4.3/dist/mermaid.min.js';
+    script.onload = renderMermaid;
+    document.head.appendChild(script);
+  })();
+</script><!-- hexo injector body_end end --></body>
+</html>
