@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang=zh>
+<head>
+    <!-- so meta -->
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="HandheldFriendly" content="True">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <meta name="description" content="说明 OpenWrt 24.10 下 MT7621 的 DSA 网口模型，对比 swconfig 的差异，并给出 HLK-7621A 网口 VLAN 隔离的配置与验证方法。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离">
+<meta property="og:url" content="http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/index.html">
+<meta property="og:site_name" content="YJRQZ777">
+<meta property="og:description" content="说明 OpenWrt 24.10 下 MT7621 的 DSA 网口模型，对比 swconfig 的差异，并给出 HLK-7621A 网口 VLAN 隔离的配置与验证方法。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-08T11:45:00.000Z">
+<meta property="article:modified_time" content="2026-12-08T11:46:08.776Z">
+<meta property="article:author" content="yjrqz777">
+<meta property="article:tag" content="MT7621">
+<meta property="article:tag" content="OpenWrt">
+<meta property="article:tag" content="DSA">
+<meta property="article:tag" content="VLAN">
+<meta property="article:tag" content="网桥">
+<meta name="twitter:card" content="summary">
+    
+    
+      
+        
+          <link rel="shortcut icon" href="/cactus-theme/img/star.ico">
+        
+      
+      
+        
+          <link rel="icon" type="image/png" href="/cactus-theme/img/star.ico" sizes="192x192">
+        
+      
+      
+        
+          <link rel="apple-touch-icon" sizes="180x180" href="/cactus-theme/img/star.ico">
+        
+      
+    
+    <!-- title -->
+    <title>MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离</title>
+    <!-- async scripts -->
+    <!-- Google Analytics -->
+
+
+    <!-- Umami Analytics -->
+
+
+    <!-- styles -->
+    
+<link rel="stylesheet" href="/cactus-theme/css/style.css">
+
+    <!-- persian styles -->
+    
+    <!-- rss -->
+    
+    
+	<!-- mathjax -->
+	
+<meta name="generator" content="Hexo 6.3.0"></head>
+
+<body class="max-width mx-auto px3 ltr">
+    
+      <div id="header-post">
+  <a id="menu-icon" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="menu-icon-tablet" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="top-icon-tablet" href="#" aria-label="顶部" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');" style="display:none;"><i class="fa-solid fa-chevron-up fa-lg"></i></a>
+  <span id="menu">
+    <span id="nav">
+      <ul>
+        <!--
+       --><li><a href="/cactus-theme/">首页</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/about/">关于</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/archives/">归档</a></li><!--
+     --><!--
+       --><li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li><!--
+     -->
+      </ul>
+    </span>
+    <br/>
+    <span id="actions">
+      <ul>
+        
+        
+        <li><a class="icon" aria-label="下一篇" href="/cactus-theme/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/"><i class="fa-solid fa-chevron-right" aria-hidden="true" onmouseover="$('#i-next').toggle();" onmouseout="$('#i-next').toggle();"></i></a></li>
+        
+        <li><a class="icon" aria-label="返回顶部" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up" aria-hidden="true" onmouseover="$('#i-top').toggle();" onmouseout="$('#i-top').toggle();"></i></a></li>
+        <li><a class="icon" aria-label="分享文章" href="#"><i class="fa-solid fa-share-alt" aria-hidden="true" onmouseover="$('#i-share').toggle();" onmouseout="$('#i-share').toggle();" onclick="$('#share').toggle();return false;"></i></a></li>
+      </ul>
+      <span id="i-prev" class="info" style="display:none;">上一篇</span>
+      <span id="i-next" class="info" style="display:none;">下一篇</span>
+      <span id="i-top" class="info" style="display:none;">返回顶部</span>
+      <span id="i-share" class="info" style="display:none;">分享文章</span>
+    </span>
+    <br/>
+    <div id="share" style="display: none">
+      <ul>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.facebook.com/sharer.php?u=http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/"><i class="fab fa-facebook " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://twitter.com/share?url=http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/&text=MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离"><i class="fab fa-twitter " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.linkedin.com/shareArticle?url=http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/&title=MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离"><i class="fab fa-linkedin " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://pinterest.com/pin/create/bookmarklet/?url=http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/&is_video=false&description=MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离"><i class="fab fa-pinterest " aria-hidden="true"></i></a></li>
+  <li><a class="icon" href="mailto:?subject=MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离&body=Check out this article: http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/"><i class="fa-solid fa-envelope " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://getpocket.com/save?url=http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/&title=MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离"><i class="fab fa-get-pocket " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://reddit.com/submit?url=http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/&title=MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离"><i class="fab fa-reddit " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.stumbleupon.com/submit?url=http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/&title=MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离"><i class="fab fa-stumbleupon " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://digg.com/submit?url=http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/&title=MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离"><i class="fab fa-digg " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.tumblr.com/share/link?url=http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/&name=MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离&description=&lt;h2 id=&#34;TL-DR（核心速览）&#34;&gt;&lt;a href=&#34;#TL-DR（核心速览）&#34; class=&#34;headerlink&#34; title=&#34;TL;DR（核心速览）&#34;&gt;&lt;/a&gt;TL;DR（核心速览）&lt;/h2&gt;&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;核心结论&lt;/strong&gt;：24.10 的 MT7621 使用 DSA 驱动内置交换机，每个物理网口在系统中都是一张独立网卡；VLAN 隔离通过标准网桥语法实现，不再使用厂商私有配置。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;验证命令&lt;/strong&gt;：在开发板终端执行 &lt;code&gt;bridge vlan show&lt;/code&gt;，可直接查看每个网口当前的 VLAN 成员关系与标签方式。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;高频踩坑&lt;/strong&gt;：沿用旧版 &lt;code&gt;config switch&lt;/code&gt; 配置段，或漏写 &lt;code&gt;option vlan_filtering &amp;#39;1&amp;#39;&lt;/code&gt;，都会导致 VLAN 隔离静默失效。&lt;/li&gt;
+&lt;/ul&gt;"><i class="fab fa-tumblr " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://news.ycombinator.com/submitlink?u=http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/&t=MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离"><i class="fab fa-hacker-news " aria-hidden="true"></i></a></li>
+</ul>
+
+    </div>
+    
+    
+      <div id="toc">
+        <ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#TL-DR%EF%BC%88%E6%A0%B8%E5%BF%83%E9%80%9F%E8%A7%88%EF%BC%89"><span class="toc-number">1.</span> <span class="toc-text">TL;DR（核心速览）</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%BC%A9%E5%86%99%E8%AF%B4%E6%98%8E"><span class="toc-number">2.</span> <span class="toc-text">缩写说明</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81%E4%B8%A4%E4%B8%AA%E6%A0%B8%E5%BF%83%E6%A6%82%E5%BF%B5"><span class="toc-number">3.</span> <span class="toc-text">一、两个核心概念</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-VLAN-%E7%9A%84%E4%BD%9C%E7%94%A8"><span class="toc-number">3.1.</span> <span class="toc-text">1. VLAN 的作用</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-DSA-%E7%9A%84%E4%BD%9C%E7%94%A8"><span class="toc-number">3.2.</span> <span class="toc-text">2. DSA 的作用</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81DSA-%E5%8F%96%E4%BB%A3-swconfig-%E7%9A%84%E6%9C%BA%E5%88%B6"><span class="toc-number">4.</span> <span class="toc-text">二、DSA 取代 swconfig 的机制</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E5%85%B3%E4%BA%8E-dsa-migration"><span class="toc-number">4.1.</span> <span class="toc-text">3. 关于 dsa-migration</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81HLK-7621A-%E7%9A%84%E9%BB%98%E8%AE%A4%E7%BD%91%E7%BB%9C%E7%BB%93%E6%9E%84"><span class="toc-number">5.</span> <span class="toc-text">三、HLK-7621A 的默认网络结构</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E9%BB%98%E8%AE%A4%E6%8E%A5%E5%8F%A3%E5%88%92%E5%88%86"><span class="toc-number">5.1.</span> <span class="toc-text">1. 默认接口划分</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-br-lan-%E7%9A%84%E5%AE%9A%E4%B9%89"><span class="toc-number">5.2.</span> <span class="toc-text">2. br-lan 的定义</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81VLAN-%E9%9A%94%E7%A6%BB%E7%9A%84%E9%85%8D%E7%BD%AE%E6%96%B9%E6%B3%95"><span class="toc-number">6.</span> <span class="toc-text">四、VLAN 隔离的配置方法</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81%E5%B8%B8%E8%A7%81%E9%85%8D%E7%BD%AE%E8%AF%AF%E5%8C%BA"><span class="toc-number">7.</span> <span class="toc-text">五、常见配置误区</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%A4%E4%B8%AA%E5%B8%B8%E8%A7%81%E5%88%A4%E6%96%AD"><span class="toc-number">7.1.</span> <span class="toc-text">两个常见判断</span></a></li></ol></li></ol>
+      </div>
+    
+  </span>
+</div>
+
+    
+    <div class="content index py4 ">
+        
+        <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+  <header>
+    
+    <h1 class="posttitle p-name" itemprop="name headline">
+        MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离
+    </h1>
+
+
+
+    <div class="meta">
+      <span class="author p-author h-card" itemprop="author" itemscope itemtype="http://schema.org/Person">
+        <span class="p-name" itemprop="name">yjrqz777</span>
+      </span>
+      
+    <div class="postdate">
+      
+        <time datetime="2026-12-08T11:45:00.000Z" class="dt-published" itemprop="datePublished">2026-12-08</time>
+        
+      
+    </div>
+
+
+      
+    <div class="article-category">
+        <i class="fa-solid fa-archive"></i>
+        <a class="category-link" href="/cactus-theme/categories/openwrt/">openwrt</a>
+    </div>
+
+
+      
+    <div class="article-tag">
+        <i class="fa-solid fa-tag"></i>
+        <a class="p-category" href="/cactus-theme/tags/DSA/" rel="tag">DSA</a>, <a class="p-category" href="/cactus-theme/tags/MT7621/" rel="tag">MT7621</a>, <a class="p-category" href="/cactus-theme/tags/OpenWrt/" rel="tag">OpenWrt</a>, <a class="p-category" href="/cactus-theme/tags/VLAN/" rel="tag">VLAN</a>, <a class="p-category" href="/cactus-theme/tags/%E7%BD%91%E6%A1%A5/" rel="tag">网桥</a>
+    </div>
+
+
+    </div>
+  </header>
+  
+
+  <div class="content e-content" itemprop="articleBody">
+    <h2 id="TL-DR（核心速览）"><a href="#TL-DR（核心速览）" class="headerlink" title="TL;DR（核心速览）"></a>TL;DR（核心速览）</h2><ul>
+<li><strong>核心结论</strong>：24.10 的 MT7621 使用 DSA 驱动内置交换机，每个物理网口在系统中都是一张独立网卡；VLAN 隔离通过标准网桥语法实现，不再使用厂商私有配置。</li>
+<li><strong>验证命令</strong>：在开发板终端执行 <code>bridge vlan show</code>，可直接查看每个网口当前的 VLAN 成员关系与标签方式。</li>
+<li><strong>高频踩坑</strong>：沿用旧版 <code>config switch</code> 配置段，或漏写 <code>option vlan_filtering &#39;1&#39;</code>，都会导致 VLAN 隔离静默失效。</li>
+</ul>
+<span id="more"></span>
+
+<h2 id="缩写说明"><a href="#缩写说明" class="headerlink" title="缩写说明"></a>缩写说明</h2><table>
+<thead>
+<tr>
+<th>缩写</th>
+<th>全称</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>TL;DR</td>
+<td>Too Long; Didn’t Read</td>
+<td>太长不看，即核心速览</td>
+</tr>
+<tr>
+<td>DSA</td>
+<td>Distributed Switch Architecture</td>
+<td>分布式交换机架构，内核统一管理交换机的框架</td>
+</tr>
+<tr>
+<td>VLAN</td>
+<td>Virtual Local Area Network</td>
+<td>虚拟局域网，在二层实现逻辑隔离</td>
+</tr>
+<tr>
+<td>LAN</td>
+<td>Local Area Network</td>
+<td>局域网</td>
+</tr>
+<tr>
+<td>WAN</td>
+<td>Wide Area Network</td>
+<td>广域网，此处指外网侧接口</td>
+</tr>
+<tr>
+<td>CPU</td>
+<td>Central Processing Unit</td>
+<td>处理器核心</td>
+</tr>
+<tr>
+<td>PVID</td>
+<td>Port VLAN ID</td>
+<td>端口的默认 VLAN 标识</td>
+</tr>
+<tr>
+<td>MDIO</td>
+<td>Management Data Input&#x2F;Output</td>
+<td>管理数据输入输出总线</td>
+</tr>
+</tbody></table>
+<h2 id="一、两个核心概念"><a href="#一、两个核心概念" class="headerlink" title="一、两个核心概念"></a>一、两个核心概念</h2><h3 id="1-VLAN-的作用"><a href="#1-VLAN-的作用" class="headerlink" title="1. VLAN 的作用"></a>1. VLAN 的作用</h3><p>VLAN 解决的问题是：一台交换机上插着多组网线，组与组之间需要完全隔离，但物理上只有这一台交换机。</p>
+<p>做法是给每个端口绑定一个分组标识（VLAN 10、VLAN 20），转发时只承认同组标识，不同组之间如同各有一台独立交换机。物理线路共用，逻辑上隔离。</p>
+<h3 id="2-DSA-的作用"><a href="#2-DSA-的作用" class="headerlink" title="2. DSA 的作用"></a>2. DSA 的作用</h3><p>交换芯片对 CPU 而言原本是一个黑盒，CPU 只与它相连一个口。要在这个黑盒里划分 VLAN，旧方法是使用厂商私有工具远程下发指令；DSA 改为把交换机每个物理口都注册成一张独立网卡，于是 <code>lan1</code> 到 <code>lan4</code> 在系统中就是四根真实网线，可以单独限速、抓包、配地址。</p>
+<p>两者不在同一层面：DSA 决定交换机在系统中如何被管理，VLAN 决定网络如何被隔离。</p>
+<h2 id="二、DSA-取代-swconfig-的机制"><a href="#二、DSA-取代-swconfig-的机制" class="headerlink" title="二、DSA 取代 swconfig 的机制"></a>二、DSA 取代 swconfig 的机制</h2><table>
+<thead>
+<tr>
+<th>对比项</th>
+<th>swconfig</th>
+<th>DSA</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>交换机在系统中的形态</td>
+<td>一个整体设备，配合子接口使用</td>
+<td>每个物理口一张独立网卡</td>
+</tr>
+<tr>
+<td>VLAN 配置方式</td>
+<td><code>/etc/config/network</code> 中写 <code>config switch_vlan</code></td>
+<td>标准网桥 VLAN 语法</td>
+</tr>
+<tr>
+<td>单端口独立策略</td>
+<td>无法做到</td>
+<td>可对单个口限速、抓包</td>
+</tr>
+<tr>
+<td>生效范围</td>
+<td>21.02 之前的默认方案</td>
+<td>21.02 之后逐步迁移，24.10 已为默认</td>
+</tr>
+</tbody></table>
+<p>判断当前系统是否使用 DSA，可以看三处证据：</p>
+<ol>
+<li><strong>内核配置</strong>：<code>config-6.6</code> 中打开了 <code>CONFIG_NET_DSA</code>、<code>CONFIG_NET_DSA_MT7530</code> 与 <code>CONFIG_NET_DSA_TAG_MTK</code>，没有 swconfig 相关配置。</li>
+<li><strong>设备树绑定</strong>：<code>mt7621.dtsi</code> 中交换机节点 <code>switch@1f</code> 的 <code>compatible</code> 为 <code>&quot;mediatek,mt7621&quot;</code>，下挂 <code>port@0</code> 到 <code>port@6</code> 的端口节点，属于标准 DSA 绑定写法。</li>
+<li><strong>网口名称来源</strong>：板级 <code>.dts</code> 给 <code>port@0</code> 到 <code>port@3</code> 写了 <code>label = &quot;lan1&quot;</code> 到 <code>&quot;lan4&quot;</code>，<code>&amp;gmac1</code> 写了 <code>label = &quot;wan&quot;</code>，开机后 <code>ip link</code> 看到的就是这些名称。</li>
+</ol>
+<h3 id="3-关于-dsa-migration"><a href="#3-关于-dsa-migration" class="headerlink" title="3. 关于 dsa-migration"></a>3. 关于 dsa-migration</h3><p>固件构建中使用 <code>dsa-migration</code> 宏，把设备兼容版本固定为 <code>1.1</code>，并附带提示 <code>Config cannot be migrated from swconfig to DSA</code>。</p>
+<p>原因是旧固件的网络配置结构是 swconfig 语义，与新系统的网桥配置无法直接对应。该宏使 <code>sysupgrade</code> 拒绝自动迁移旧配置，避免升级后网络配置错乱。</p>
+<h2 id="三、HLK-7621A-的默认网络结构"><a href="#三、HLK-7621A-的默认网络结构" class="headerlink" title="三、HLK-7621A 的默认网络结构"></a>三、HLK-7621A 的默认网络结构</h2><h3 id="1-默认接口划分"><a href="#1-默认接口划分" class="headerlink" title="1. 默认接口划分"></a>1. 默认接口划分</h3><p>MT7621 目标下的板级脚本 <code>02_network</code> 没有为这块板子单独定义分支，实际走的是末尾兜底分支：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">*)</span><br><span class="line">	ucidef_set_interfaces_lan_wan <span class="string">&quot;lan1 lan2 lan3 lan4&quot;</span> <span class="string">&quot;wan&quot;</span></span><br><span class="line">	;;</span><br></pre></td></tr></table></figure>
+
+<p>生成结果是：<code>lan1</code> 到 <code>lan4</code> 四个口进入同一个网桥，<code>wan</code> 单独作为外网接口。</p>
+<h3 id="2-br-lan-的定义"><a href="#2-br-lan-的定义" class="headerlink" title="2. br-lan 的定义"></a>2. br-lan 的定义</h3><p><code>br-lan</code> 是内核中的虚拟网桥设备，并非芯片里的硬件实体。它把多个二层端口合并成一个逻辑交换机：</p>
+<ul>
+<li><code>br</code> 表示 bridge，<code>lan</code> 表示用途。</li>
+<li>四个有线口和无线接口都是它的成员。</li>
+<li>IP 地址配置在网桥上，而不是配置在单个物理口上，这样四口与无线才能处于同一网段。</li>
+</ul>
+<p>在 DSA 下，端口加入网桥时，成员关系会下发给交换芯片，因此端口之间的数据仍然在芯片内部转发，不会绕到 CPU。</p>
+<h2 id="四、VLAN-隔离的配置方法"><a href="#四、VLAN-隔离的配置方法" class="headerlink" title="四、VLAN 隔离的配置方法"></a>四、VLAN 隔离的配置方法</h2><p>目标：<code>lan1</code>、<code>lan2</code> 划入 VLAN 10（业务网段 <code>192.168.10.0/24</code>），<code>lan3</code>、<code>lan4</code> 划入 VLAN 20（隔离设备网段 <code>192.168.20.0/24</code>），两组之间禁止互访。</p>
+<p>全部修改集中在 <code>/etc/config/network</code> 一个文件中，不再书写 <code>config switch_vlan</code>：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br></pre></td><td class="code"><pre><span class="line">config device</span><br><span class="line">	option name &#x27;br-lan&#x27;</span><br><span class="line">	option type &#x27;bridge&#x27;</span><br><span class="line">	list ports &#x27;lan1&#x27;</span><br><span class="line">	list ports &#x27;lan2&#x27;</span><br><span class="line">	list ports &#x27;lan3&#x27;</span><br><span class="line">	list ports &#x27;lan4&#x27;</span><br><span class="line">	option vlan_filtering &#x27;1&#x27;</span><br><span class="line"></span><br><span class="line">config bridge-vlan</span><br><span class="line">	option device &#x27;br-lan&#x27;</span><br><span class="line">	option vlan &#x27;10&#x27;</span><br><span class="line">	list ports &#x27;lan1:u*&#x27;</span><br><span class="line">	list ports &#x27;lan2:u*&#x27;</span><br><span class="line"></span><br><span class="line">config bridge-vlan</span><br><span class="line">	option device &#x27;br-lan&#x27;</span><br><span class="line">	option vlan &#x27;20&#x27;</span><br><span class="line">	list ports &#x27;lan3:u*&#x27;</span><br><span class="line">	list ports &#x27;lan4:u*&#x27;</span><br><span class="line"></span><br><span class="line">config interface &#x27;vlan10&#x27;</span><br><span class="line">	option device &#x27;br-lan.10&#x27;</span><br><span class="line">	option proto &#x27;static&#x27;</span><br><span class="line">	option ipaddr &#x27;192.168.10.1&#x27;</span><br><span class="line">	option netmask &#x27;255.255.255.0&#x27;</span><br><span class="line"></span><br><span class="line">config interface &#x27;vlan20&#x27;</span><br><span class="line">	option device &#x27;br-lan.20&#x27;</span><br><span class="line">	option proto &#x27;static&#x27;</span><br><span class="line">	option ipaddr &#x27;192.168.20.1&#x27;</span><br><span class="line">	option netmask &#x27;255.255.255.0&#x27;</span><br></pre></td></tr></table></figure>
+
+<p>端口后缀的含义：</p>
+<table>
+<thead>
+<tr>
+<th>后缀</th>
+<th>含义</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>u*</code></td>
+<td>不带标签接入，并作为该口的 PVID</td>
+<td>直接接电脑等终端设备</td>
+</tr>
+<tr>
+<td><code>t</code></td>
+<td>带标签传输</td>
+<td>连接上级交换机或对端设备</td>
+</tr>
+<tr>
+<td><code>u</code></td>
+<td>不带标签接入，但不作为默认成员</td>
+<td>需要显式指定默认 VLAN 时使用</td>
+</tr>
+</tbody></table>
+<p>配置完成后，在板上逐项核对。查看 VLAN 成员关系：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">bridge vlan show</span><br></pre></td></tr></table></figure>
+
+<p>查看网桥设备属性与 VLAN 过滤状态：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">ip -d <span class="built_in">link</span> show br-lan</span><br></pre></td></tr></table></figure>
+
+<p>查看端口与网桥的从属关系：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">bridge <span class="built_in">link</span></span><br></pre></td></tr></table></figure>
+
+<p>最后在 <code>/etc/config/firewall</code> 中为 <code>vlan20</code> 建立区间，放行到 <code>wan</code> 的转发、拒绝到 <code>vlan10</code> 的转发，隔离策略才算完整。</p>
+<h2 id="五、常见配置误区"><a href="#五、常见配置误区" class="headerlink" title="五、常见配置误区"></a>五、常见配置误区</h2><ul>
+<li><strong>保留旧 <code>config switch</code> 配置段</strong>：在 DSA 系统中该段不参与任何逻辑，可能干扰网桥初始化，升级后应整段删除。</li>
+<li>**遗漏 <code>option vlan_filtering &#39;1&#39;</code>**：不开启该开关时，<code>config bridge-vlan</code> 不会生效，网桥按普通桥接处理，所有端口全部互通。</li>
+<li><strong>给网桥成员口单独配地址</strong>：<code>lan1</code> 已作为 <code>br-lan</code> 成员，再为其单独创建接口会产生冲突，地址只能配置在 <code>br-lan</code> 或 <code>br-lan.10</code> 这类上层接口上。</li>
+<li><strong>误判性能开销</strong>：VLAN 表同样下发给交换芯片，同 VLAN 内互传仍在硬件完成；只有跨 VLAN 的三层转发才会由 CPU 处理。</li>
+</ul>
+<h3 id="两个常见判断"><a href="#两个常见判断" class="headerlink" title="两个常见判断"></a>两个常见判断</h3><ol>
+<li>只把 <code>lan3</code>、<code>lan4</code> 划入 VLAN 20，<code>lan1</code>、<code>lan2</code> 不写任何 <code>bridge-vlan</code> 时，这两口仍然保留网桥默认的 VLAN 1 成员身份，彼此互通，也能通过 <code>br-lan</code> 上网。前提是没有手动清除默认的 VLAN 1。</li>
+<li><code>swconfig</code> 命令在新系统中直接报找不到，原因是它既不是被新工具替代，也不是执行后无效；老的内核框架没有被编译进固件，程序根本不存在。配置无效与命令缺失属于两类不同问题，排查方向也不同。</li>
+</ol>
+
+  </div>
+</article>
+
+
+
+        
+          <div id="footer-post-container">
+  <div id="footer-post">
+
+    <div id="nav-footer" style="display: none">
+      <ul>
+        
+          <li><a href="/cactus-theme/">首页</a></li>
+        
+          <li><a href="/cactus-theme/about/">关于</a></li>
+        
+          <li><a href="/cactus-theme/archives/">归档</a></li>
+        
+          <li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li>
+        
+      </ul>
+    </div>
+
+    
+    
+      <div id="toc-footer" style="display: none">
+        <ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#TL-DR%EF%BC%88%E6%A0%B8%E5%BF%83%E9%80%9F%E8%A7%88%EF%BC%89"><span class="toc-number">1.</span> <span class="toc-text">TL;DR（核心速览）</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%BC%A9%E5%86%99%E8%AF%B4%E6%98%8E"><span class="toc-number">2.</span> <span class="toc-text">缩写说明</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81%E4%B8%A4%E4%B8%AA%E6%A0%B8%E5%BF%83%E6%A6%82%E5%BF%B5"><span class="toc-number">3.</span> <span class="toc-text">一、两个核心概念</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-VLAN-%E7%9A%84%E4%BD%9C%E7%94%A8"><span class="toc-number">3.1.</span> <span class="toc-text">1. VLAN 的作用</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-DSA-%E7%9A%84%E4%BD%9C%E7%94%A8"><span class="toc-number">3.2.</span> <span class="toc-text">2. DSA 的作用</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81DSA-%E5%8F%96%E4%BB%A3-swconfig-%E7%9A%84%E6%9C%BA%E5%88%B6"><span class="toc-number">4.</span> <span class="toc-text">二、DSA 取代 swconfig 的机制</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E5%85%B3%E4%BA%8E-dsa-migration"><span class="toc-number">4.1.</span> <span class="toc-text">3. 关于 dsa-migration</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81HLK-7621A-%E7%9A%84%E9%BB%98%E8%AE%A4%E7%BD%91%E7%BB%9C%E7%BB%93%E6%9E%84"><span class="toc-number">5.</span> <span class="toc-text">三、HLK-7621A 的默认网络结构</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E9%BB%98%E8%AE%A4%E6%8E%A5%E5%8F%A3%E5%88%92%E5%88%86"><span class="toc-number">5.1.</span> <span class="toc-text">1. 默认接口划分</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-br-lan-%E7%9A%84%E5%AE%9A%E4%B9%89"><span class="toc-number">5.2.</span> <span class="toc-text">2. br-lan 的定义</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81VLAN-%E9%9A%94%E7%A6%BB%E7%9A%84%E9%85%8D%E7%BD%AE%E6%96%B9%E6%B3%95"><span class="toc-number">6.</span> <span class="toc-text">四、VLAN 隔离的配置方法</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81%E5%B8%B8%E8%A7%81%E9%85%8D%E7%BD%AE%E8%AF%AF%E5%8C%BA"><span class="toc-number">7.</span> <span class="toc-text">五、常见配置误区</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%A4%E4%B8%AA%E5%B8%B8%E8%A7%81%E5%88%A4%E6%96%AD"><span class="toc-number">7.1.</span> <span class="toc-text">两个常见判断</span></a></li></ol></li></ol>
+      </div>
+    
+
+    <div id="share-footer" style="display: none">
+      <ul>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.facebook.com/sharer.php?u=http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/"><i class="fab fa-facebook fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://twitter.com/share?url=http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/&text=MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离"><i class="fab fa-twitter fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.linkedin.com/shareArticle?url=http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/&title=MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离"><i class="fab fa-linkedin fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://pinterest.com/pin/create/bookmarklet/?url=http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/&is_video=false&description=MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离"><i class="fab fa-pinterest fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" href="mailto:?subject=MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离&body=Check out this article: http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/"><i class="fa-solid fa-envelope fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://getpocket.com/save?url=http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/&title=MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离"><i class="fab fa-get-pocket fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://reddit.com/submit?url=http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/&title=MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离"><i class="fab fa-reddit fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.stumbleupon.com/submit?url=http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/&title=MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离"><i class="fab fa-stumbleupon fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://digg.com/submit?url=http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/&title=MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离"><i class="fab fa-digg fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.tumblr.com/share/link?url=http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/&name=MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离&description=&lt;h2 id=&#34;TL-DR（核心速览）&#34;&gt;&lt;a href=&#34;#TL-DR（核心速览）&#34; class=&#34;headerlink&#34; title=&#34;TL;DR（核心速览）&#34;&gt;&lt;/a&gt;TL;DR（核心速览）&lt;/h2&gt;&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;核心结论&lt;/strong&gt;：24.10 的 MT7621 使用 DSA 驱动内置交换机，每个物理网口在系统中都是一张独立网卡；VLAN 隔离通过标准网桥语法实现，不再使用厂商私有配置。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;验证命令&lt;/strong&gt;：在开发板终端执行 &lt;code&gt;bridge vlan show&lt;/code&gt;，可直接查看每个网口当前的 VLAN 成员关系与标签方式。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;高频踩坑&lt;/strong&gt;：沿用旧版 &lt;code&gt;config switch&lt;/code&gt; 配置段，或漏写 &lt;code&gt;option vlan_filtering &amp;#39;1&amp;#39;&lt;/code&gt;，都会导致 VLAN 隔离静默失效。&lt;/li&gt;
+&lt;/ul&gt;"><i class="fab fa-tumblr fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://news.ycombinator.com/submitlink?u=http://example.com/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/&t=MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离"><i class="fab fa-hacker-news fa-lg" aria-hidden="true"></i></a></li>
+</ul>
+
+    </div>
+
+    <div id="actions-footer">
+        <a id="menu" class="icon" href="#" onclick="$('#nav-footer').toggle();return false;"><i class="fa-solid fa-bars fa-lg" aria-hidden="true"></i> 菜单</a>
+        
+          <a id="toc" class="icon" href="#" onclick="$('#toc-footer').toggle();return false;"><i class="fa-solid fa-list fa-lg" aria-hidden="true"></i> 目录</a>
+        
+        <a id="share" class="icon" href="#" onclick="$('#share-footer').toggle();return false;"><i class="fa-solid fa-share-alt fa-lg" aria-hidden="true"></i> 分享</a>
+        <a id="top" style="display:none" class="icon" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up fa-lg" aria-hidden="true"></i> 返回顶部</a>
+    </div>
+
+  </div>
+</div>
+
+        
+        <footer id="footer">
+  <div class="footer-left">
+    Copyright &copy;
+    
+    
+    2016-2026
+    yjrqz777
+  </div>
+  <div class="footer-right">
+    <nav>
+      <ul>
+        <!--
+       --><li><a href="/cactus-theme/">首页</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/about/">关于</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/archives/">归档</a></li><!--
+     --><!--
+       --><li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li><!--
+     -->
+      </ul>
+    </nav>
+  </div>
+</footer>
+
+    </div>
+    <!-- styles -->
+
+
+
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" onload="this.onload=null;this.rel='stylesheet'"/>
+
+
+    <!-- jquery -->
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous"></script>
+
+
+
+
+<!-- clipboard -->
+
+  
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/clipboard.js/2.0.7/clipboard.min.js" crossorigin="anonymous"></script>
+  
+  <script type="text/javascript">
+  $(function() {
+    // copy-btn HTML
+    var btn = "<span class=\"btn-copy tooltipped tooltipped-sw\" aria-label=\"复制到粘贴板！\">";
+    btn += '<i class="fa-regular fa-clone"></i>';
+    btn += '</span>';
+    // mount it!
+    $(".highlight table").before(btn);
+    var clip = new ClipboardJS('.btn-copy', {
+      text: function(trigger) {
+        return Array.from(trigger.nextElementSibling.querySelectorAll('.code')).reduce((str,it)=>str+it.innerText+'\n','')
+      }
+    });
+    clip.on('success', function(e) {
+      e.trigger.setAttribute('aria-label', "复制成功！");
+      e.clearSelection();
+    })
+  })
+  </script>
+
+
+<script src="/cactus-theme/js/main.js"></script>
+
+<!-- search -->
+
+<!-- Baidu Analytics -->
+
+<!-- Cloudflare Analytics -->
+
+<!-- Disqus Comments -->
+
+<!-- utterances Comments -->
+
+
+<!-- hexo injector body_end start --><script type="text/javascript">
+  (function () {
+    var nodes = document.querySelectorAll('pre.mermaid');
+    if (!nodes.length || window.__hexoMermaidLoaded) return;
+
+    window.__hexoMermaidLoaded = true;
+
+    function renderMermaid () {
+      if (!window.mermaid) return;
+
+      window.mermaid.initialize({"startOnLoad":false,"theme":"default"});
+
+      if (typeof window.mermaid.run === 'function') {
+        window.mermaid.run({ nodes: Array.prototype.slice.call(nodes) });
+      } else if (typeof window.mermaid.init === 'function') {
+        window.mermaid.init(undefined, nodes);
+      }
+    }
+
+    if (window.mermaid) {
+      renderMermaid();
+      return;
+    }
+
+    var script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/mermaid@9.4.3/dist/mermaid.min.js';
+    script.onload = renderMermaid;
+    document.head.appendChild(script);
+  })();
+</script><!-- hexo injector body_end end --></body>
+</html>
