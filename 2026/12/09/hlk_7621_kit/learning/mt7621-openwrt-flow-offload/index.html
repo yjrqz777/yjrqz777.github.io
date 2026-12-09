@@ -1,0 +1,359 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>MT7621 OpenWrt 学习笔记（三）：转发加速与 flow offload 原理 | YJRQZ777</title><meta name="author" content="yjrqz777"><meta name="copyright" content="yjrqz777"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#ffffff"><meta name="description" content="说明 MT7621 的转发加速机制，对比纯软件转发、软件 offload 与硬件 offload 的差异，并给出防火墙开关与验证方法。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="MT7621 OpenWrt 学习笔记（三）：转发加速与 flow offload 原理">
+<meta property="og:url" content="http://example.com/2026/12/09/hlk_7621_kit/learning/mt7621-openwrt-flow-offload/index.html">
+<meta property="og:site_name" content="YJRQZ777">
+<meta property="og:description" content="说明 MT7621 的转发加速机制，对比纯软件转发、软件 offload 与硬件 offload 的差异，并给出防火墙开关与验证方法。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="http://example.com/img/linux.jpg">
+<meta property="article:published_time" content="2026-12-09T14:32:00.000Z">
+<meta property="article:modified_time" content="2026-12-09T14:32:19.211Z">
+<meta property="article:author" content="yjrqz777">
+<meta property="article:tag" content="MT7621">
+<meta property="article:tag" content="OpenWrt">
+<meta property="article:tag" content="offload">
+<meta property="article:tag" content="NAT">
+<meta property="article:tag" content="PPE">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="http://example.com/img/linux.jpg"><link rel="shortcut icon" href="/img/star.ico"><link rel="canonical" href="http://example.com/2026/12/09/hlk_7621_kit/learning/mt7621-openwrt-flow-offload/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fancyapps/ui/dist/fancybox/fancybox.min.css" media="print" onload="this.media='all'"><script>const GLOBAL_CONFIG = { 
+  root: '/',
+  algolia: undefined,
+  localSearch: undefined,
+  translate: undefined,
+  noticeOutdate: undefined,
+  highlight: {"plugin":"highlighjs","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false},
+  copy: {
+    success: '复制成功',
+    error: '复制错误',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    post: false
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'fancybox',
+  Snackbar: undefined,
+  source: {
+    justifiedGallery: {
+      js: 'https://cdn.jsdelivr.net/npm/flickr-justified-gallery/dist/fjGallery.min.js',
+      css: 'https://cdn.jsdelivr.net/npm/flickr-justified-gallery/dist/fjGallery.min.css'
+    }
+  },
+  isPhotoFigcaption: false,
+  islazyload: false,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  }
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: 'MT7621 OpenWrt 学习笔记（三）：转发加速与 flow offload 原理',
+  isPost: true,
+  isHome: false,
+  isHighlightShrink: false,
+  isToc: true,
+  postUpdate: '2026-12-09 22:32:19'
+}</script><noscript><style type="text/css">
+  #nav {
+    opacity: 1
+  }
+  .justified-gallery img {
+    opacity: 1
+  }
+
+  #recent-posts time,
+  #post-meta time {
+    display: inline !important
+  }
+</style></noscript><script>(win=>{
+    win.saveToLocal = {
+      set: function setWithExpiry(key, value, ttl) {
+        if (ttl === 0) return
+        const now = new Date()
+        const expiryDay = ttl * 86400000
+        const item = {
+          value: value,
+          expiry: now.getTime() + expiryDay,
+        }
+        localStorage.setItem(key, JSON.stringify(item))
+      },
+
+      get: function getWithExpiry(key) {
+        const itemStr = localStorage.getItem(key)
+
+        if (!itemStr) {
+          return undefined
+        }
+        const item = JSON.parse(itemStr)
+        const now = new Date()
+
+        if (now.getTime() > item.expiry) {
+          localStorage.removeItem(key)
+          return undefined
+        }
+        return item.value
+      }
+    }
+  
+    win.getScript = url => new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = url
+      script.async = true
+      script.onerror = reject
+      script.onload = script.onreadystatechange = function() {
+        const loadState = this.readyState
+        if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+        script.onload = script.onreadystatechange = null
+        resolve()
+      }
+      document.head.appendChild(script)
+    })
+  
+    win.getCSS = (url,id = false) => new Promise((resolve, reject) => {
+      const link = document.createElement('link')
+      link.rel = 'stylesheet'
+      link.href = url
+      if (id) link.id = id
+      link.onerror = reject
+      link.onload = link.onreadystatechange = function() {
+        const loadState = this.readyState
+        if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+        link.onload = link.onreadystatechange = null
+        resolve()
+      }
+      document.head.appendChild(link)
+    })
+  
+      win.activateDarkMode = function () {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      win.activateLightMode = function () {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff')
+        }
+      }
+      const t = saveToLocal.get('theme')
+    
+          if (t === 'dark') activateDarkMode()
+          else if (t === 'light') activateLightMode()
+        
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        if (asideStatus === 'hide') {
+          document.documentElement.classList.add('hide-aside')
+        } else {
+          document.documentElement.classList.remove('hide-aside')
+        }
+      }
+    
+    const detectApple = () => {
+      if(/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)){
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+    })(window)</script><link rel="stylesheet" href="/css/font.css"><link rel="stylesheet" href="/css/custom.css"><meta name="generator" content="Hexo 6.3.0"></head><body><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img is-center"><img src="https://avatars.githubusercontent.com/u/76079782?v=4" onerror="onerror=null;src='/img/friend_404.gif'" alt="avatar"/></div><div class="sidebar-site-data site-data is-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">54</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">121</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">8</div></a></div><hr/><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> About</span></a></div><div class="menus_item"><a class="site-page" href="/cactus-theme/"><i class="fa-fw fas fa-tags"></i><span> cactus主题</span></a></div><div class="menus_item"><a class="site-page" href="/picture/"><i class="fa-fw fas fa-folder-open"></i><span> 图库</span></a></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><i class="fa-fw fas fa-list"></i><span> 工具</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/ascii-generator/"><i class="fa-fw fa-solid fa-repeat"></i><span> Ascii</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://translator.yjrqz777.win"><i class="fa-fw fas fa-link"></i><span> Translator</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://cf.yjrqz777.win"><i class="fa-fw fas fa-link"></i><span> Cfimage</span></a></li><li><a class="site-page child" href="/findyakult/"><i class="fa-fw fas fa-link"></i><span> Findyakult</span></a></li></ul></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header" style="background-image: url('/img/linux.jpg')"><nav id="nav"><span id="blog-info"><a href="/" title="YJRQZ777"><img class="site-icon" src="/img/tree.ico"/><span class="site-name">YJRQZ777</span></a></span><div id="menus"><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> About</span></a></div><div class="menus_item"><a class="site-page" href="/cactus-theme/"><i class="fa-fw fas fa-tags"></i><span> cactus主题</span></a></div><div class="menus_item"><a class="site-page" href="/picture/"><i class="fa-fw fas fa-folder-open"></i><span> 图库</span></a></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><i class="fa-fw fas fa-list"></i><span> 工具</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/ascii-generator/"><i class="fa-fw fa-solid fa-repeat"></i><span> Ascii</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://translator.yjrqz777.win"><i class="fa-fw fas fa-link"></i><span> Translator</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://cf.yjrqz777.win"><i class="fa-fw fas fa-link"></i><span> Cfimage</span></a></li><li><a class="site-page child" href="/findyakult/"><i class="fa-fw fas fa-link"></i><span> Findyakult</span></a></li></ul></div></div><div id="toggle-menu"><a class="site-page" href="javascript:void(0);"><i class="fas fa-bars fa-fw"></i></a></div></div></nav><div id="post-info"><h1 class="post-title">MT7621 OpenWrt 学习笔记（三）：转发加速与 flow offload 原理</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-09T14:32:00.000Z" title="发表于 2026-12-09 22:32:00">2026-12-09</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-09T14:32:19.211Z" title="更新于 2026-12-09 22:32:19">2026-12-09</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/openwrt/">openwrt</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title="MT7621 OpenWrt 学习笔记（三）：转发加速与 flow offload 原理"><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">阅读量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="post-content" id="article-container"><h2 id="TL-DR（核心速览）"><a href="#TL-DR（核心速览）" class="headerlink" title="TL;DR（核心速览）"></a>TL;DR（核心速览）</h2><ul>
+<li><strong>核心结论</strong>：转发加速分为两级，一级是让后续报文跳过防火墙钩子的软件快速路径，另一级是把整条流转交给芯片硬件；MT7621 的硬件级由 PPE 完成。</li>
+<li><strong>验证命令</strong>：在开发板终端执行 <code>nft list flowtable</code>，可确认快速路径是否生成，以及是否带硬件卸载标记。</li>
+<li><strong>高频踩坑</strong>：只打开硬件开关而未打开软件开关；或者在启用 <code>tc</code> 限速后仍然期待硬件卸载生效。</li>
+</ul>
+<span id="more"></span>
+
+<h2 id="缩写说明"><a href="#缩写说明" class="headerlink" title="缩写说明"></a>缩写说明</h2><table>
+<thead>
+<tr>
+<th>缩写</th>
+<th>全称</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>TL;DR</td>
+<td>Too Long; Didn’t Read</td>
+<td>太长不看，即核心速览</td>
+</tr>
+<tr>
+<td>CPU</td>
+<td>Central Processing Unit</td>
+<td>处理器核心</td>
+</tr>
+<tr>
+<td>LAN</td>
+<td>Local Area Network</td>
+<td>局域网</td>
+</tr>
+<tr>
+<td>WAN</td>
+<td>Wide Area Network</td>
+<td>广域网，此处指外网侧接口</td>
+</tr>
+<tr>
+<td>NAT</td>
+<td>Network Address Translation</td>
+<td>网络地址转换</td>
+</tr>
+<tr>
+<td>PPE</td>
+<td>Packet Processing Engine</td>
+<td>数据包处理引擎，芯片内的转发加速单元</td>
+</tr>
+<tr>
+<td>sirq</td>
+<td>Soft IRQ</td>
+<td>软中断，处理器用于处理网络收发下半部的机制</td>
+</tr>
+</tbody></table>
+<h2 id="一、转发加速要解决的问题"><a href="#一、转发加速要解决的问题" class="headerlink" title="一、转发加速要解决的问题"></a>一、转发加速要解决的问题</h2><p>路由器转发一个报文，需要依次完成：查连接跟踪表、改写源地址与目的地址、重新计算校验和、重新封装二层头、查找路由与邻居表。</p>
+<p>这些动作对每个报文都完全相同。纯软件转发意味着 CPU 必须逐包重复执行一遍，千兆流量下两个核心很快被占满，其中大部分时间消耗在软中断上。</p>
+<p>转发加速的基本思路只有一条：<strong>把重复且规则固定的工作从逐包处理中剥离出去</strong>，让 CPU 只负责建立连接和处置异常。</p>
+<h2 id="二、MT7621-的-PPE"><a href="#二、MT7621-的-PPE" class="headerlink" title="二、MT7621 的 PPE"></a>二、MT7621 的 PPE</h2><p>PPE 是 MT7621 内部的硬件加速单元，负责在硬件层面完成已建立连接的转发与地址改写。</p>
+<p>工作方式可以概括为「首包建表、后续查表」：</p>
+<ol>
+<li>一条新连接的第一个报文由 CPU 走完整软件路径处理，同时建立连接跟踪表项。</li>
+<li>内核把这条流转成硬件表项写入 PPE。</li>
+<li>之后属于同一条流的报文进入芯片，直接由 PPE 查表、改写地址并转发，CPU 不再参与。</li>
+</ol>
+<p>该机制在源码中有三处可以佐证：</p>
+<ol>
+<li>内核配置打开了以太网驱动：<code>config-6.6</code> 中的 <code>CONFIG_NET_MEDIATEK_SOC=y</code>，对应 <code>mtk_eth_soc</code> 驱动。</li>
+<li>驱动目录中带有加速实现：<code>drivers/net/ethernet/mediatek/</code> 下存在 <code>mtk_ppe.c</code>、<code>mtk_ppe_offload.c</code>、<code>mtk_ppe_debugfs.c</code> 等文件。</li>
+<li><code>mtk_ppe_offload.c</code> 通过内核 <code>flow_cls_offload</code> 接口注册硬件转发回调，由内核负责把已建立的流翻译成硬件表项。</li>
+</ol>
+<h2 id="三、三种转发模式的差异"><a href="#三、三种转发模式的差异" class="headerlink" title="三、三种转发模式的差异"></a>三、三种转发模式的差异</h2><table>
+<thead>
+<tr>
+<th>模式</th>
+<th>后续报文走向</th>
+<th>CPU 参与程度</th>
+<th>主要代价</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>纯软件转发</td>
+<td>完整内核协议栈，经过全部防火墙钩子</td>
+<td>每个报文都参与</td>
+<td>软中断占用高，千兆难以跑满</td>
+</tr>
+<tr>
+<td>软件 offload</td>
+<td>跳过防火墙钩子，走内核快速路径</td>
+<td>参与数据搬运，但路径变短</td>
+<td>仍占用 CPU 带宽</td>
+</tr>
+<tr>
+<td>硬件 offload</td>
+<td>进入 PPE 硬件表项，直接转发</td>
+<td>首包与异常报文参与</td>
+<td>部分特性无法与硬件卸载共存</td>
+</tr>
+</tbody></table>
+<p>三者的共同前提是：首包必须由 CPU 处理。ARP、广播、DNS 等零散报文也始终由 CPU 处理，因此小流量场景下观察不到明显的 CPU 占用变化，属于正常现象。</p>
+<h2 id="四、防火墙的规则生成与能力探测"><a href="#四、防火墙的规则生成与能力探测" class="headerlink" title="四、防火墙的规则生成与能力探测"></a>四、防火墙的规则生成与能力探测</h2><h3 id="1-配置项与默认值"><a href="#1-配置项与默认值" class="headerlink" title="1. 配置项与默认值"></a>1. 配置项与默认值</h3><p>OpenWrt 的防火墙实现从配置中读取两个开关，默认值均为关闭：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">flow_offloading: [ &quot;bool&quot;, &quot;0&quot; ],</span><br><span class="line">flow_offloading_hw: [ &quot;bool&quot;, &quot;0&quot; ],</span><br></pre></td></tr></table></figure>
+
+<p>两者的关系并非并列：硬件模式依赖快速路径本身存在，只打开硬件开关时不会生成任何快速路径。</p>
+<h3 id="2-生成的规则"><a href="#2-生成的规则" class="headerlink" title="2. 生成的规则"></a>2. 生成的规则</h3><p>开启后会生成一个流表，其结构大致如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">flowtable ft &#123;</span><br><span class="line">	hook ingress priority 0;</span><br><span class="line">	devices = &#123; ... &#125;;</span><br><span class="line">	counter;</span><br><span class="line">	flags offload;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>其中 <code>flags offload</code> 仅出现在硬件模式下，含义是要求内核把该流表交由硬件处理。</p>
+<h3 id="3-硬件能力探测"><a href="#3-硬件能力探测" class="headerlink" title="3. 硬件能力探测"></a>3. 硬件能力探测</h3><p>防火墙在启用硬件模式前，会先用 <code>nft -c</code> 试建一次带 <code>flags offload</code> 的流表，以此判断内核与网卡驱动是否支持硬件卸载。</p>
+<p>探测失败时不会中断启动，而是打印提示并自动降级为软件模式：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">Hardware flow offloading unavailable, falling back to software offloading</span><br></pre></td></tr></table></figure>
+
+<p>因此，启用硬件模式后没有效果时，第一处排查对象应当是这条提示，而不是网卡本身。</p>
+<h2 id="五、配置开关与验证方法"><a href="#五、配置开关与验证方法" class="headerlink" title="五、配置开关与验证方法"></a>五、配置开关与验证方法</h2><p>打开软件快速路径：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">uci <span class="built_in">set</span> firewall.@defaults[0].flow_offloading=<span class="string">&#x27;1&#x27;</span></span><br></pre></td></tr></table></figure>
+
+<p>打开硬件卸载：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">uci <span class="built_in">set</span> firewall.@defaults[0].flow_offloading_hw=<span class="string">&#x27;1&#x27;</span></span><br></pre></td></tr></table></figure>
+
+<p>保存配置：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">uci commit firewall</span><br></pre></td></tr></table></figure>
+
+<p>重载防火墙使配置生效：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">/etc/init.d/firewall reload</span><br></pre></td></tr></table></figure>
+
+<p>确认流表已经生成，并核对设备列表是否符合预期：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">nft list flowtable</span><br></pre></td></tr></table></figure>
+
+<p>查看连接跟踪表中是否出现卸载标记。部分内核版本不输出该标记，缺少标记不能单独作为未生效的证据：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">grep OFFLOAD /proc/net/nf_conntrack</span><br></pre></td></tr></table></figure>
+
+<p>观察处理器两个核心的软中断占比：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">mpstat -P ALL 1</span><br></pre></td></tr></table></figure>
+
+<p>判断是否真正生效，应以 <code>nft list flowtable</code> 中是否存在 <code>flags offload</code>，以及软中断占比的实际变化为依据。</p>
+<h2 id="六、常见误区"><a href="#六、常见误区" class="headerlink" title="六、常见误区"></a>六、常见误区</h2><ul>
+<li><strong>只打开硬件开关</strong>：快速路径不会生成，硬件卸载无从谈起。两个开关需要同时打开。</li>
+<li><strong>认为首包也能加速</strong>：首包、ARP、广播、DNS 始终由 CPU 处理，这是机制本身决定的。</li>
+<li><strong>在启用限速的同时期待硬件卸载</strong>：基于 <code>tc</code>、<code>ifb</code>、<code>qdisc</code> 的限速会把报文重新拉回软件路径，硬件卸载通常直接失效。</li>
+<li><strong>对 VPN 与多 WAN 策略路由的流量期待硬件卸载</strong>：加解密与策略选择需要 CPU 参与，这部分流量不受硬件卸载覆盖。</li>
+<li><strong>仅凭连接跟踪表判断</strong>：不同内核版本输出格式不同，应以流表标记与软中断数据两类证据交叉确认。</li>
+</ul>
+</article><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/MT7621/">MT7621</a><a class="post-meta__tags" href="/tags/OpenWrt/">OpenWrt</a><a class="post-meta__tags" href="/tags/offload/">offload</a><a class="post-meta__tags" href="/tags/NAT/">NAT</a><a class="post-meta__tags" href="/tags/PPE/">PPE</a></div><div class="post_share"></div></div><nav class="pagination-post" id="pagination"><div class="next-post pull-full"><a href="/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/" title="MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离"><img class="cover" src="/img/linux.jpg" onerror="onerror=null;src='/img/404.jpg'" alt="cover of next post"><div class="pagination-info"><div class="label">下一篇</div><div class="next_info">MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离</div></div></a></div></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><div><a href="/2026/08/27/hlk_7621_kit/boot-method/" title="HLK-7621 U-Boot(2026.07) 启动方式分析"><img class="cover" src="/img/openwrt/openwrt_text_blue_and_dark_blue.svg" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-08-27</div><div class="title">HLK-7621 U-Boot(2026.07) 启动方式分析</div></div></a></div><div><a href="/2026/08/24/hlk_7621_kit/flash/" title="HLK-7621 U-Boot(2026.07) Flash 布局记录"><img class="cover" src="/img/openwrt/openwrt_text_blue_and_dark_blue.svg" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-08-24</div><div class="title">HLK-7621 U-Boot(2026.07) Flash 布局记录</div></div></a></div><div><a href="/2026/08/24/hlk_7621_kit/ascii/" title="HLK-7621 U-Boot(2026.07) ASCII 启动画面记录"><img class="cover" src="/img/openwrt/openwrt_text_blue_and_dark_blue.svg" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-08-24</div><div class="title">HLK-7621 U-Boot(2026.07) ASCII 启动画面记录</div></div></a></div><div><a href="/2026/08/26/hlk_7621_kit/knowledge/" title="HLK-7621-uboot(2026.07)笔记-knowledge"><img class="cover" src="/img/openwrt/openwrt_text_blue_and_dark_blue.svg" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-08-26</div><div class="title">HLK-7621-uboot(2026.07)笔记-knowledge</div></div></a></div><div><a href="/2026/08/24/hlk_7621_kit/mt7621-gpio13-led/" title="OpenWrt MT7621 GPIO13 LED 配置"><img class="cover" src="/img/openwrt/openwrt_text_blue_and_dark_blue.svg" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-08-24</div><div class="title">OpenWrt MT7621 GPIO13 LED 配置</div></div></a></div><div><a href="/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/" title="OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型"><div class="cover" style="background: var(--default-bg-color)"></div><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-04</div><div class="title">OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型</div></div></a></div></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info"><div class="is-center"><div class="avatar-img"><img src="https://avatars.githubusercontent.com/u/76079782?v=4" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info__name">yjrqz777</div><div class="author-info__description">杂学家</div></div><div class="card-info-data site-data is-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">54</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">121</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">8</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/yjrqz777"><i class="fab fa-github"></i><span>Find me</span></a><div class="card-info-social-icons is-center"><a class="social-icon" href="https://github.com/yjrqz777" target="_blank" title="Github"><i class="fab fa-github" style="color: #24292e;"></i></a><a class="social-icon" href="mailto:yjrqz77@gmail.com" target="_blank" title="Email"><i class="fas fa-envelope" style="color: #4a7dbe;"></i></a></div></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">什么也没......</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#TL-DR%EF%BC%88%E6%A0%B8%E5%BF%83%E9%80%9F%E8%A7%88%EF%BC%89"><span class="toc-number">1.</span> <span class="toc-text">TL;DR（核心速览）</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%BC%A9%E5%86%99%E8%AF%B4%E6%98%8E"><span class="toc-number">2.</span> <span class="toc-text">缩写说明</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81%E8%BD%AC%E5%8F%91%E5%8A%A0%E9%80%9F%E8%A6%81%E8%A7%A3%E5%86%B3%E7%9A%84%E9%97%AE%E9%A2%98"><span class="toc-number">3.</span> <span class="toc-text">一、转发加速要解决的问题</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81MT7621-%E7%9A%84-PPE"><span class="toc-number">4.</span> <span class="toc-text">二、MT7621 的 PPE</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81%E4%B8%89%E7%A7%8D%E8%BD%AC%E5%8F%91%E6%A8%A1%E5%BC%8F%E7%9A%84%E5%B7%AE%E5%BC%82"><span class="toc-number">5.</span> <span class="toc-text">三、三种转发模式的差异</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81%E9%98%B2%E7%81%AB%E5%A2%99%E7%9A%84%E8%A7%84%E5%88%99%E7%94%9F%E6%88%90%E4%B8%8E%E8%83%BD%E5%8A%9B%E6%8E%A2%E6%B5%8B"><span class="toc-number">6.</span> <span class="toc-text">四、防火墙的规则生成与能力探测</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E9%85%8D%E7%BD%AE%E9%A1%B9%E4%B8%8E%E9%BB%98%E8%AE%A4%E5%80%BC"><span class="toc-number">6.1.</span> <span class="toc-text">1. 配置项与默认值</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E7%94%9F%E6%88%90%E7%9A%84%E8%A7%84%E5%88%99"><span class="toc-number">6.2.</span> <span class="toc-text">2. 生成的规则</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E7%A1%AC%E4%BB%B6%E8%83%BD%E5%8A%9B%E6%8E%A2%E6%B5%8B"><span class="toc-number">6.3.</span> <span class="toc-text">3. 硬件能力探测</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81%E9%85%8D%E7%BD%AE%E5%BC%80%E5%85%B3%E4%B8%8E%E9%AA%8C%E8%AF%81%E6%96%B9%E6%B3%95"><span class="toc-number">7.</span> <span class="toc-text">五、配置开关与验证方法</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AD%E3%80%81%E5%B8%B8%E8%A7%81%E8%AF%AF%E5%8C%BA"><span class="toc-number">8.</span> <span class="toc-text">六、常见误区</span></a></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item"><a class="thumbnail" href="/2026/12/09/hlk_7621_kit/learning/mt7621-openwrt-flow-offload/" title="MT7621 OpenWrt 学习笔记（三）：转发加速与 flow offload 原理"><img src="/img/linux.jpg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="MT7621 OpenWrt 学习笔记（三）：转发加速与 flow offload 原理"/></a><div class="content"><a class="title" href="/2026/12/09/hlk_7621_kit/learning/mt7621-openwrt-flow-offload/" title="MT7621 OpenWrt 学习笔记（三）：转发加速与 flow offload 原理">MT7621 OpenWrt 学习笔记（三）：转发加速与 flow offload 原理</a><time datetime="2026-12-09T14:32:00.000Z" title="发表于 2026-12-09 22:32:00">2026-12-09</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/" title="MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离"><img src="/img/linux.jpg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离"/></a><div class="content"><a class="title" href="/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/" title="MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离">MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离</a><time datetime="2026-12-08T11:45:00.000Z" title="发表于 2026-12-08 19:45:00">2026-12-08</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/" title="OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型">OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型</a><time datetime="2026-12-04T03:01:08.000Z" title="发表于 2026-12-04 11:01:08">2026-12-04</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/" title="MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析"><img src="/img/linux.jpg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析"/></a><div class="content"><a class="title" href="/2026/12/02/hlk_7621_kit/learning/mt7621-openwrt-device-tree-basics/" title="MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析">MT7621 OpenWrt 学习笔记（一）：设备树 DTS 与 DTSI 结构解析</a><time datetime="2026-12-02T12:28:00.000Z" title="发表于 2026-12-02 20:28:00">2026-12-02</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/11/27/hlk_7621_kit/mt7621-linux-lite-squashfs/" title="MT7621 Linux Lite：从内嵌 initramfs 迁移到 SquashFS">MT7621 Linux Lite：从内嵌 initramfs 迁移到 SquashFS</a><time datetime="2026-11-27T09:58:20.000Z" title="发表于 2026-11-27 17:58:20">2026-11-27</time></div></div></div></div></div></div></main><footer id="footer"><div id="footer-wrap"><div class="copyright">&copy;2023 - 2026 By yjrqz777</div><div class="framework-info"><span>框架 </span><a target="_blank" rel="noopener" href="https://hexo.io">Hexo</a><span class="footer-separator">|</span><span>主题 </span><a target="_blank" rel="noopener" href="https://github.com/jerryc127/hexo-theme-butterfly">Butterfly</a></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="浅色和深色模式转换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside_config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js"></script><script src="/js/main.js"></script><script src="https://cdn.jsdelivr.net/npm/@fancyapps/ui/dist/fancybox/fancybox.umd.min.js"></script><div class="js-pjax"><script>(() => {
+  const $mermaidWrap = document.querySelectorAll('#article-container .mermaid-wrap')
+  if ($mermaidWrap.length) {
+    window.runMermaid = () => {
+      window.loadMermaid = true
+      const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default'
+
+      Array.from($mermaidWrap).forEach((item, index) => {
+        const mermaidSrc = item.firstElementChild
+        const mermaidThemeConfig = '%%{init:{ \'theme\':\'' + theme + '\'}}%%\n'
+        const mermaidID = 'mermaid-' + index
+        const mermaidDefinition = mermaidThemeConfig + mermaidSrc.textContent
+        mermaid.mermaidAPI.render(mermaidID, mermaidDefinition, (svgCode) => {
+          mermaidSrc.insertAdjacentHTML('afterend', svgCode)
+        })
+      })
+    }
+
+    const loadMermaid = () => {
+      window.loadMermaid ? runMermaid() : getScript('https://cdn.jsdelivr.net/npm/mermaid@9.4.3/dist/mermaid.min.js').then(runMermaid)
+    }
+
+    window.pjax ? loadMermaid() : document.addEventListener('DOMContentLoaded', loadMermaid)
+  }
+})()</script></div><script id="click-heart" src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/dist/click-heart.min.js" async="async" mobile="true"></script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aplayer/dist/APlayer.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/aplayer/dist/APlayer.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/metingjs/dist/Meting.min.js"></script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script></div><!-- hexo injector body_end start --><script type="text/javascript">
+  (function () {
+    var nodes = document.querySelectorAll('pre.mermaid');
+    if (!nodes.length || window.__hexoMermaidLoaded) return;
+
+    window.__hexoMermaidLoaded = true;
+
+    function renderMermaid () {
+      if (!window.mermaid) return;
+
+      window.mermaid.initialize({"startOnLoad":false,"theme":"default"});
+
+      if (typeof window.mermaid.run === 'function') {
+        window.mermaid.run({ nodes: Array.prototype.slice.call(nodes) });
+      } else if (typeof window.mermaid.init === 'function') {
+        window.mermaid.init(undefined, nodes);
+      }
+    }
+
+    if (window.mermaid) {
+      renderMermaid();
+      return;
+    }
+
+    var script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/mermaid@9.4.3/dist/mermaid.min.js';
+    script.onload = renderMermaid;
+    document.head.appendChild(script);
+  })();
+</script><!-- hexo injector body_end end --></body></html>
