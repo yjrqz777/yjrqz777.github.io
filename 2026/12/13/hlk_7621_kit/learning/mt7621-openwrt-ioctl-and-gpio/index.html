@@ -1,0 +1,549 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>MT7621 OpenWrt 外设接入——基于 ioctl 的 GPIO 控制 | YJRQZ777</title><meta name="author" content="yjrqz777"><meta name="copyright" content="yjrqz777"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#ffffff"><meta name="description" content="以 HLK-7621A 接入 ST7789V 显示屏为例，介绍通过 ioctl 申请和控制 GPIO 的流程，说明引脚编号、掩码与软件 SPI 的刷新开销，并以单根复位线为例说明其他外设的接入方法。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="MT7621 OpenWrt 外设接入——基于 ioctl 的 GPIO 控制">
+<meta property="og:url" content="http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-ioctl-and-gpio/index.html">
+<meta property="og:site_name" content="YJRQZ777">
+<meta property="og:description" content="以 HLK-7621A 接入 ST7789V 显示屏为例，介绍通过 ioctl 申请和控制 GPIO 的流程，说明引脚编号、掩码与软件 SPI 的刷新开销，并以单根复位线为例说明其他外设的接入方法。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="http://example.com/img/linux.jpg">
+<meta property="article:published_time" content="2026-12-13T06:24:00.000Z">
+<meta property="article:modified_time" content="2026-12-13T07:08:07.362Z">
+<meta property="article:author" content="yjrqz777">
+<meta property="article:tag" content="MT7621">
+<meta property="article:tag" content="OpenWrt">
+<meta property="article:tag" content="SPI">
+<meta property="article:tag" content="外设接入">
+<meta property="article:tag" content="ioctl">
+<meta property="article:tag" content="GPIO">
+<meta property="article:tag" content="ST7789V">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="http://example.com/img/linux.jpg"><link rel="shortcut icon" href="/img/star.ico"><link rel="canonical" href="http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-ioctl-and-gpio/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fancyapps/ui/dist/fancybox/fancybox.min.css" media="print" onload="this.media='all'"><script>const GLOBAL_CONFIG = { 
+  root: '/',
+  algolia: undefined,
+  localSearch: undefined,
+  translate: undefined,
+  noticeOutdate: undefined,
+  highlight: {"plugin":"highlighjs","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false},
+  copy: {
+    success: '复制成功',
+    error: '复制错误',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    post: false
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'fancybox',
+  Snackbar: undefined,
+  source: {
+    justifiedGallery: {
+      js: 'https://cdn.jsdelivr.net/npm/flickr-justified-gallery/dist/fjGallery.min.js',
+      css: 'https://cdn.jsdelivr.net/npm/flickr-justified-gallery/dist/fjGallery.min.css'
+    }
+  },
+  isPhotoFigcaption: false,
+  islazyload: false,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  }
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: 'MT7621 OpenWrt 外设接入——基于 ioctl 的 GPIO 控制',
+  isPost: true,
+  isHome: false,
+  isHighlightShrink: false,
+  isToc: true,
+  postUpdate: '2026-12-13 15:08:07'
+}</script><noscript><style type="text/css">
+  #nav {
+    opacity: 1
+  }
+  .justified-gallery img {
+    opacity: 1
+  }
+
+  #recent-posts time,
+  #post-meta time {
+    display: inline !important
+  }
+</style></noscript><script>(win=>{
+    win.saveToLocal = {
+      set: function setWithExpiry(key, value, ttl) {
+        if (ttl === 0) return
+        const now = new Date()
+        const expiryDay = ttl * 86400000
+        const item = {
+          value: value,
+          expiry: now.getTime() + expiryDay,
+        }
+        localStorage.setItem(key, JSON.stringify(item))
+      },
+
+      get: function getWithExpiry(key) {
+        const itemStr = localStorage.getItem(key)
+
+        if (!itemStr) {
+          return undefined
+        }
+        const item = JSON.parse(itemStr)
+        const now = new Date()
+
+        if (now.getTime() > item.expiry) {
+          localStorage.removeItem(key)
+          return undefined
+        }
+        return item.value
+      }
+    }
+  
+    win.getScript = url => new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = url
+      script.async = true
+      script.onerror = reject
+      script.onload = script.onreadystatechange = function() {
+        const loadState = this.readyState
+        if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+        script.onload = script.onreadystatechange = null
+        resolve()
+      }
+      document.head.appendChild(script)
+    })
+  
+    win.getCSS = (url,id = false) => new Promise((resolve, reject) => {
+      const link = document.createElement('link')
+      link.rel = 'stylesheet'
+      link.href = url
+      if (id) link.id = id
+      link.onerror = reject
+      link.onload = link.onreadystatechange = function() {
+        const loadState = this.readyState
+        if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+        link.onload = link.onreadystatechange = null
+        resolve()
+      }
+      document.head.appendChild(link)
+    })
+  
+      win.activateDarkMode = function () {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      win.activateLightMode = function () {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff')
+        }
+      }
+      const t = saveToLocal.get('theme')
+    
+          if (t === 'dark') activateDarkMode()
+          else if (t === 'light') activateLightMode()
+        
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        if (asideStatus === 'hide') {
+          document.documentElement.classList.add('hide-aside')
+        } else {
+          document.documentElement.classList.remove('hide-aside')
+        }
+      }
+    
+    const detectApple = () => {
+      if(/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)){
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+    })(window)</script><link rel="stylesheet" href="/css/font.css"><link rel="stylesheet" href="/css/custom.css"><meta name="generator" content="Hexo 6.3.0"></head><body><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img is-center"><img src="https://avatars.githubusercontent.com/u/76079782?v=4" onerror="onerror=null;src='/img/friend_404.gif'" alt="avatar"/></div><div class="sidebar-site-data site-data is-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">56</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">127</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">8</div></a></div><hr/><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> About</span></a></div><div class="menus_item"><a class="site-page" href="/cactus-theme/"><i class="fa-fw fas fa-tags"></i><span> cactus主题</span></a></div><div class="menus_item"><a class="site-page" href="/picture/"><i class="fa-fw fas fa-folder-open"></i><span> 图库</span></a></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><i class="fa-fw fas fa-list"></i><span> 工具</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/ascii-generator/"><i class="fa-fw fa-solid fa-repeat"></i><span> Ascii</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://translator.yjrqz777.win"><i class="fa-fw fas fa-link"></i><span> Translator</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://cf.yjrqz777.win"><i class="fa-fw fas fa-link"></i><span> Cfimage</span></a></li><li><a class="site-page child" href="/findyakult/"><i class="fa-fw fas fa-link"></i><span> Findyakult</span></a></li></ul></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header" style="background-image: url('/img/linux.jpg')"><nav id="nav"><span id="blog-info"><a href="/" title="YJRQZ777"><img class="site-icon" src="/img/tree.ico"/><span class="site-name">YJRQZ777</span></a></span><div id="menus"><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> About</span></a></div><div class="menus_item"><a class="site-page" href="/cactus-theme/"><i class="fa-fw fas fa-tags"></i><span> cactus主题</span></a></div><div class="menus_item"><a class="site-page" href="/picture/"><i class="fa-fw fas fa-folder-open"></i><span> 图库</span></a></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><i class="fa-fw fas fa-list"></i><span> 工具</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/ascii-generator/"><i class="fa-fw fa-solid fa-repeat"></i><span> Ascii</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://translator.yjrqz777.win"><i class="fa-fw fas fa-link"></i><span> Translator</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://cf.yjrqz777.win"><i class="fa-fw fas fa-link"></i><span> Cfimage</span></a></li><li><a class="site-page child" href="/findyakult/"><i class="fa-fw fas fa-link"></i><span> Findyakult</span></a></li></ul></div></div><div id="toggle-menu"><a class="site-page" href="javascript:void(0);"><i class="fas fa-bars fa-fw"></i></a></div></div></nav><div id="post-info"><h1 class="post-title">MT7621 OpenWrt 外设接入——基于 ioctl 的 GPIO 控制</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-13T06:24:00.000Z" title="发表于 2026-12-13 14:24:00">2026-12-13</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-13T07:08:07.362Z" title="更新于 2026-12-13 15:08:07">2026-12-13</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/openwrt/">openwrt</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title="MT7621 OpenWrt 外设接入——基于 ioctl 的 GPIO 控制"><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">阅读量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="post-content" id="article-container"><h2 id="TL-DR（核心速览）"><a href="#TL-DR（核心速览）" class="headerlink" title="TL;DR（核心速览）"></a>TL;DR（核心速览）</h2><ul>
+<li><strong>接入流程</strong>　先根据外设手册确定信号方向、有效电平和时序，再核对开发板的引脚复用与占用情况。程序通过 <code>ioctl()</code> 申请 GPIO，使用返回的引脚组文件描述符控制电平。</li>
+<li><strong>验证命令</strong>　在开发板上运行 <code>st7789v_test</code>，另开一个终端执行 <code>cat /sys/kernel/debug/gpio</code>，可以看到哪些引脚正被 <code>st7789v-test</code> 占用。</li>
+<li><strong>编号换算</strong>　时钟线 GPIO45 在本次测试中的 sysfs 编号为 557。申请引脚时使用 Bank1 内的偏移量 13，设置电平时使用申请列表中对应的掩码位 bit 2。</li>
+</ul>
+<span id="more"></span>
+
+<h2 id="缩写说明"><a href="#缩写说明" class="headerlink" title="缩写说明"></a>缩写说明</h2><table>
+<thead>
+<tr>
+<th>缩写</th>
+<th>全称</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>TL;DR</td>
+<td>Too Long; Didn’t Read</td>
+<td>太长不看，即核心速览</td>
+</tr>
+<tr>
+<td>ioctl</td>
+<td>Input&#x2F;Output Control</td>
+<td>输入输出控制，本文用来向 GPIO 驱动发命令</td>
+</tr>
+<tr>
+<td>FD</td>
+<td>File Descriptor</td>
+<td>文件描述符，进程用一个整数引用已打开的对象</td>
+</tr>
+<tr>
+<td>GPIO</td>
+<td>General Purpose Input&#x2F;Output</td>
+<td>通用输入输出引脚</td>
+</tr>
+<tr>
+<td>SPI</td>
+<td>Serial Peripheral Interface</td>
+<td>串行外设接口</td>
+</tr>
+<tr>
+<td>SCK</td>
+<td>Serial Clock</td>
+<td>串行时钟，屏幕上标为 SCL</td>
+</tr>
+<tr>
+<td>MOSI</td>
+<td>Master Out Slave In</td>
+<td>主机发往屏幕的数据，屏幕上标为 SDA</td>
+</tr>
+<tr>
+<td>CS</td>
+<td>Chip Select</td>
+<td>片选，本例低电平选中屏幕</td>
+</tr>
+<tr>
+<td>RGB565</td>
+<td>Red 5, Green 6, Blue 5</td>
+<td>红、绿、蓝分别占 5、6、5 位，每个像素共 16 位</td>
+</tr>
+</tbody></table>
+<h2 id="一、ST7789V-软件-SPI-的-GPIO-控制"><a href="#一、ST7789V-软件-SPI-的-GPIO-控制" class="headerlink" title="一、ST7789V 软件 SPI 的 GPIO 控制"></a>一、ST7789V 软件 SPI 的 GPIO 控制</h2><p>HLK-7621A 的板载 Flash 使用 <code>spi0</code>。为了保留这条总线，本例将 ST7789V 显示屏的六根信号线接到 JP3 的 GPIO43～48，由应用程序模拟 SPI 时序。</p>
+<p>接入其他外设时，可以复用 GPIO 的申请、读写和释放流程。外设的初始化命令和信号时序则由各自的手册规定。以屏幕的时钟线为例，<code>ioctl()</code> 负责设置电平，应用程序决定何时翻转时钟。</p>
+<p>在 <code>UserApp/user_st7789v.c</code> 中，<code>UsrSt7789vWriteByte()</code> 先在时钟为低电平时设置 MOSI，再将 SCK 拉高、拉低。下面的调用负责拉高 SCK。</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">UsrSt7789vSet(LCD_SCK, LCD_SCK);</span><br></pre></td></tr></table></figure>
+
+<p><code>UsrSt7789vSet()</code> 将引脚掩码和目标逻辑值传给 GPIO 字符设备驱动。</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">static</span> <span class="type">int32_t</span> <span class="title function_">UsrSt7789vSet</span><span class="params">(<span class="type">uint64_t</span> u64Mask, <span class="type">uint64_t</span> u64Bits)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">gpio_v2_line_values</span> <span class="title">tValues</span> =</span> &#123;.bits = u64Bits, .mask = u64Mask&#125;;</span><br><span class="line">    <span class="keyword">return</span> ioctl(s32LineFd, GPIO_V2_LINE_SET_VALUES_IOCTL, &amp;tValues);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>在 STM32 单片机上，调用 <code>HAL_GPIO_WritePin()</code> 就能写 GPIO 寄存器。到了 OpenWrt，寄存器由内核里的 GPIO 驱动管理。应用程序把「操作哪组引脚、做什么、具体改哪几位」交给内核，内核再完成寄存器读写。</p>
+<h2 id="二、ioctl-函数原型与命令编码"><a href="#二、ioctl-函数原型与命令编码" class="headerlink" title="二、ioctl 函数原型与命令编码"></a>二、ioctl 函数原型与命令编码</h2><h3 id="1-函数声明、参数与返回值"><a href="#1-函数声明、参数与返回值" class="headerlink" title="1. 函数声明、参数与返回值"></a>1. 函数声明、参数与返回值</h3><p>这套 OpenWrt 24.10.8 工具链用的是 musl。打开工具链的 <code>include/sys/ioctl.h</code>，给声明中的参数补上名字，得到下面的函数原型。</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">int</span> <span class="title function_">ioctl</span><span class="params">(<span class="type">int</span> fd, <span class="type">int</span> req, ...)</span>;</span><br></pre></td></tr></table></figure>
+
+<p>查源码时要分清三个位置。</p>
+<table>
+<thead>
+<tr>
+<th>要找的内容</th>
+<th>源码位置</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ioctl()</code> 函数声明</td>
+<td>工具链的 <code>include/sys/ioctl.h</code></td>
+<td>供应用程序编译时使用</td>
+</tr>
+<tr>
+<td><code>ioctl()</code> 函数实现</td>
+<td><code>musl-1.2.5/src/misc/ioctl.c</code></td>
+<td>取出参数，通过 <code>SYS_ioctl</code> 发起系统调用</td>
+</tr>
+<tr>
+<td>GPIO 命令和结构体</td>
+<td>工具链的 <code>include/linux/gpio.h</code></td>
+<td>规定命令号和传入、传出的数据格式</td>
+</tr>
+</tbody></table>
+<p>回到上面设置时钟的那一行，三个参数就能逐个对上。</p>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>本次取值</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>fd</code></td>
+<td><code>s32LineFd</code></td>
+<td>对已经申请到的一组引脚操作</td>
+</tr>
+<tr>
+<td><code>req</code></td>
+<td><code>GPIO_V2_LINE_SET_VALUES_IOCTL</code></td>
+<td>设置输出电平</td>
+</tr>
+<tr>
+<td>可变参数</td>
+<td><code>&amp;tValues</code></td>
+<td>把掩码和目标电平所在的结构体地址传给内核</td>
+</tr>
+</tbody></table>
+<p>第三个参数的用法由命令决定。这里用到的三个 GPIO 命令都传结构体地址，调用成功返回 <code>0</code>，失败返回 <code>-1</code>，具体原因看 <code>errno</code>。其他设备的命令也可能在成功时返回有意义的非负值。</p>
+<h3 id="2-命令号编码与数据传递方向"><a href="#2-命令号编码与数据传递方向" class="headerlink" title="2. 命令号编码与数据传递方向"></a>2. 命令号编码与数据传递方向</h3><p>在 <code>linux/gpio.h</code> 里可以查到申请引脚的命令定义。</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">#<span class="keyword">define</span> GPIO_V2_GET_LINE_IOCTL _IOWR(0xB4, 0x07, struct gpio_v2_line_request)</span></span><br></pre></td></tr></table></figure>
+
+<p>其中 <code>0xB4</code> 是这一类命令的类型值，<code>0x07</code> 是命令序号，最后一项给出参数类型。宏会把方向、类型、序号和参数大小编码到命令号中。</p>
+<p>读写方向从<strong>应用程序一侧</strong>理解。<code>_IOW</code> 表示应用向内核写入参数，<code>_IOR</code> 表示应用从内核读回结果，<code>_IOWR</code> 表示双向传递。申请引脚时，应用填入引脚列表和方向，内核再把申请结果写回同一个结构体，所以这里用了 <code>_IOWR</code>。</p>
+<h2 id="三、GPIO-控制器与引脚组的文件描述符"><a href="#三、GPIO-控制器与引脚组的文件描述符" class="headerlink" title="三、GPIO 控制器与引脚组的文件描述符"></a>三、GPIO 控制器与引脚组的文件描述符</h2><p><code>UsrSt7789vOpen()</code> 通过控制器文件描述符 <code>ChipFd</code> 申请引脚。申请成功后，内核将独立的引脚组文件描述符写入 <code>tRequest.fd</code>。程序保存这个描述符后即可关闭 <code>ChipFd</code>，后续刷新屏幕时通过 <code>s32LineFd</code> 控制引脚。</p>
+<p>下表按执行顺序列出两个文件描述符的用途和释放时机。</p>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>使用的文件描述符</th>
+<th>得到的结果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>open(&quot;/dev/gpiochip1&quot;, ...)</code></td>
+<td>由 <code>open()</code> 返回 <code>ChipFd</code></td>
+<td>打开一个 GPIO 控制器</td>
+</tr>
+<tr>
+<td><code>GPIO_GET_CHIPINFO_IOCTL</code></td>
+<td><code>ChipFd</code></td>
+<td>读出控制器信息，核对标签 <code>1e000600.gpio-bank1</code></td>
+</tr>
+<tr>
+<td><code>GPIO_V2_GET_LINE_IOCTL</code></td>
+<td><code>ChipFd</code></td>
+<td>按 <code>tRequest.offsets[]</code> 申请引脚，内核把新的文件描述符填入 <code>tRequest.fd</code></td>
+</tr>
+<tr>
+<td><code>close(ChipFd)</code></td>
+<td><code>ChipFd</code></td>
+<td>关闭控制器文件，已经申请的引脚仍归程序使用</td>
+</tr>
+<tr>
+<td><code>GPIO_V2_LINE_SET_VALUES_IOCTL</code></td>
+<td><code>s32LineFd</code>，取自 <code>tRequest.fd</code></td>
+<td>改变这组引脚的输出电平</td>
+</tr>
+<tr>
+<td><code>close(s32LineFd)</code></td>
+<td><code>s32LineFd</code></td>
+<td>本程序退出时释放这组引脚</td>
+</tr>
+</tbody></table>
+<p><strong>申请成功时，<code>ioctl()</code> 返回 <code>0</code>，程序应将 <code>tRequest.fd</code> 赋给 <code>s32LineFd</code>。</strong> 直接使用返回值会让后续操作指向文件描述符 <code>0</code>，它通常对应进程的标准输入。</p>
+<h2 id="四、GPIO-引脚编号、组内偏移与掩码位的换算"><a href="#四、GPIO-引脚编号、组内偏移与掩码位的换算" class="headerlink" title="四、GPIO 引脚编号、组内偏移与掩码位的换算"></a>四、GPIO 引脚编号、组内偏移与掩码位的换算</h2><h3 id="1-排针位置与-GPIO-编号映射"><a href="#1-排针位置与-GPIO-编号映射" class="headerlink" title="1. 排针位置与 GPIO 编号映射"></a>1. 排针位置与 GPIO 编号映射</h3><p>在这块开发板上执行 <code>cat /sys/kernel/debug/gpio</code>，可以看到控制器的分组情况。下面只保留和编号有关的部分。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">gpiochip0: GPIOs 512-543, parent: platform/1e000600.gpio, 1e000600.gpio-bank0:</span><br><span class="line">gpiochip1: GPIOs 544-575, parent: platform/1e000600.gpio, 1e000600.gpio-bank1:</span><br><span class="line">gpiochip2: GPIOs 576-607, parent: platform/1e000600.gpio, 1e000600.gpio-bank2:</span><br></pre></td></tr></table></figure>
+
+<p>MT7621 每个 Bank 有 32 根引脚。GPIO45 落在 Bank1，组内偏移为 <code>45 - 32 = 13</code>。之前用 sysfs 和万用表测量时，Bank1 的起始编号是 544，所以导出的是 <code>544 + 13 = 557</code>。</p>
+<p>这次通过 <code>/dev/gpiochip1</code> 已经选定了 Bank1，申请时只需要填写组内偏移 <code>13</code>。程序按照下面的顺序填写 <code>offsets[]</code>，数组下标从 0 开始。</p>
+<table>
+<thead>
+<tr>
+<th>屏幕信号</th>
+<th>底板排针</th>
+<th>芯片编号</th>
+<th>本次 sysfs 编号</th>
+<th><code>offsets[]</code> 中的值</th>
+<th>掩码位</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>BLK</td>
+<td>JP3-3</td>
+<td>GPIO43</td>
+<td>555</td>
+<td>11</td>
+<td>bit 0</td>
+</tr>
+<tr>
+<td>RES</td>
+<td>JP3-4</td>
+<td>GPIO44</td>
+<td>556</td>
+<td>12</td>
+<td>bit 1</td>
+</tr>
+<tr>
+<td>SCK</td>
+<td>JP3-7</td>
+<td>GPIO45</td>
+<td>557</td>
+<td>13</td>
+<td>bit 2</td>
+</tr>
+<tr>
+<td>MOSI</td>
+<td>JP3-10</td>
+<td>GPIO46</td>
+<td>558</td>
+<td>14</td>
+<td>bit 3</td>
+</tr>
+<tr>
+<td>DC</td>
+<td>JP3-9</td>
+<td>GPIO47</td>
+<td>559</td>
+<td>15</td>
+<td>bit 4</td>
+</tr>
+<tr>
+<td>CS</td>
+<td>JP3-12</td>
+<td>GPIO48</td>
+<td>560</td>
+<td>16</td>
+<td>bit 5</td>
+</tr>
+</tbody></table>
+<p>时钟线排在申请列表的第三个位置，即 <code>offsets[2] = 13</code>。因此 <code>user_config.h</code> 中的 <code>LCD_SCK</code> 定义为 <code>(1ULL &lt;&lt; 2)</code>。如果只申请时钟这一根线，<code>offsets[0] = 13</code>，对应的掩码就变成了 <code>(1ULL &lt;&lt; 0)</code>。</p>
+<h3 id="2-引脚选择掩码-mask-与逻辑值-bits"><a href="#2-引脚选择掩码-mask-与逻辑值-bits" class="headerlink" title="2. 引脚选择掩码 mask 与逻辑值 bits"></a>2. 引脚选择掩码 mask 与逻辑值 bits</h3><p><code>mask</code> 决定这次改哪些引脚，<code>bits</code> 给出选中引脚的目标逻辑值。当前程序没有设置 <code>ACTIVE_LOW</code> 标志，逻辑 1 对应物理高电平。</p>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th><code>mask</code></th>
+<th><code>bits</code></th>
+<th>实际效果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>UsrSt7789vSet(LCD_SCK, LCD_SCK)</code></td>
+<td><code>0x04</code></td>
+<td><code>0x04</code></td>
+<td>只拉高时钟</td>
+</tr>
+<tr>
+<td><code>UsrSt7789vSet(LCD_SCK, 0)</code></td>
+<td><code>0x04</code></td>
+<td><code>0x00</code></td>
+<td>只拉低时钟</td>
+</tr>
+<tr>
+<td><code>UsrSt7789vSet(LCD_DC | LCD_CS, LCD_DC)</code></td>
+<td><code>0x30</code></td>
+<td><code>0x10</code></td>
+<td>DC 拉高、CS 拉低，选中屏幕准备发数据</td>
+</tr>
+</tbody></table>
+<p>第二行的 <code>bits</code> 虽然全为 0，但只有 <code>mask</code> 第 2 位为 1，背光、复位、数据线都会保持原来的电平。第三行按 <code>--cs</code> 接线举例，<code>--no-cs</code> 模式只申请前五根线。</p>
+<h2 id="五、GPIO-电平设置的内核调用流程"><a href="#五、GPIO-电平设置的内核调用流程" class="headerlink" title="五、GPIO 电平设置的内核调用流程"></a>五、GPIO 电平设置的内核调用流程</h2><p>以本工程的 Linux 6.6.144 为例，跟踪一次拉高 SCK 的调用，源码中可以依次找到下面几处。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line">UserApp/user_st7789v.c         UsrSt7789vSet()</span><br><span class="line">             ↓</span><br><span class="line">musl/src/misc/ioctl.c          ioctl() → SYS_ioctl</span><br><span class="line">             ↓</span><br><span class="line">fs/ioctl.c                     vfs_ioctl() → unlocked_ioctl</span><br><span class="line">             ↓</span><br><span class="line">drivers/gpio/gpiolib-cdev.c    linereq_ioctl() → linereq_set_values()</span><br><span class="line">             ↓</span><br><span class="line">drivers/gpio/gpiolib.c         gpiod_set_array_value_complex()</span><br><span class="line">             ↓</span><br><span class="line">drivers/gpio/gpio-mmio.c       bgpio_set_multiple_with_clear()</span><br><span class="line">             ↓</span><br><span class="line">MT7621 GPIO Bank1              写置位寄存器，JP3-7 输出高电平</span><br></pre></td></tr></table></figure>
+
+<p>这条调用路径涉及命令分发和寄存器写入两个环节。</p>
+<ol>
+<li><strong>ioctl 命令分发</strong>　内核通过文件描述符找到对应的文件操作表。控制器文件的 <code>unlocked_ioctl</code> 指向 <code>gpio_ioctl()</code>，申请到的引脚组则指向 <code>linereq_ioctl()</code>。前者处理申请，后者处理电平设置。</li>
+<li><strong>GPIO 寄存器写入</strong>　<code>gpio-mt7621.c</code> 在初始化各个 Bank 时，已经通过 <code>bgpio_init()</code> 把置位、清零等寄存器地址交给了通用 GPIO 驱动。上层按申请顺序选中第 2 位，底层实际写入的是 Bank1 的第 13 位。</li>
+</ol>
+<h2 id="六、软件-SPI-全屏刷新的系统调用开销"><a href="#六、软件-SPI-全屏刷新的系统调用开销" class="headerlink" title="六、软件 SPI 全屏刷新的系统调用开销"></a>六、软件 SPI 全屏刷新的系统调用开销</h2><p>本次实测，中央彩条和全屏彩条都能正常显示。两次运行调用的是同一个 <code>UsrSt7789vDraw()</code>，差别在于写入的像素数量。</p>
+<p>当前的 <code>UsrSt7789vWriteByte()</code> 每发送一位数据，依次设置 MOSI、拉高 SCK、拉低 SCK。即使相邻两位数据相同，也会重新设置一次 MOSI，所以每位固定调用 3 次 <code>ioctl()</code>。</p>
+<table>
+<thead>
+<tr>
+<th>刷新范围</th>
+<th>像素数</th>
+<th>RGB565 数据量</th>
+<th>仅像素数据的 <code>ioctl()</code> 次数</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>中央彩条 160 × 64</td>
+<td>10,240</td>
+<td>20,480 字节</td>
+<td>491,520</td>
+</tr>
+<tr>
+<td>全屏彩条 320 × 240</td>
+<td>76,800</td>
+<td>153,600 字节</td>
+<td>3,686,400</td>
+</tr>
+</tbody></table>
+<p>一帧的计算过程很简单，<code>320 × 240 × 16 × 3 = 3,686,400</code>。这还没有算设置显示窗口和切换片选的开销。</p>
+<p>每次调用都要进入内核，复制参数、检查选中的引脚、更新输出，再返回用户空间。即使只让时钟翻转一次，也要走完这条路径。实际帧率要看板上耗时，单凭调用次数无法推算出每秒能刷几帧。</p>
+<p>在 <code>--cs</code> 接线下，先后运行下面两条命令，每次观察完按 <code>Ctrl+C</code> 退出。屏幕没有引出片选或片选固定接地时，两条命令都换用 <code>--no-cs</code>。</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">./st7789v_test --cs</span><br><span class="line">./st7789v_test --cs --full</span><br></pre></td></tr></table></figure>
+
+<p>粗测时从终端出现 <code>Writing ... RGB565 bars...</code> 开始计时，到 <code>Pattern sent.</code> 为止。程序开头有背光和复位延时，画完后又会一直等到按键退出，直接用整个程序的运行时间计算帧率会把这两段时间也算进去。</p>
+<h2 id="七、开发板验证与常见错误排查"><a href="#七、开发板验证与常见错误排查" class="headerlink" title="七、开发板验证与常见错误排查"></a>七、开发板验证与常见错误排查</h2><p>彩条显示后先让程序保持运行，另开一个终端查看 GPIO 占用情况。</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">cat</span> /sys/kernel/debug/gpio</span><br></pre></td></tr></table></figure>
+
+<p>在 <code>gpiochip1</code> 下查找 <code>st7789v-test</code>。再查看进程持有的文件描述符，核对申请列表。</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">for</span> pid <span class="keyword">in</span> $(pidof st7789v_test); <span class="keyword">do</span></span><br><span class="line">    grep -H <span class="string">&#x27;^gpio-&#x27;</span> /proc/<span class="string">&quot;<span class="variable">$pid</span>&quot;</span>/fdinfo/*</span><br><span class="line"><span class="keyword">done</span></span><br></pre></td></tr></table></figure>
+
+<p>内核提供 GPIO 的 <code>fdinfo</code> 信息时，<code>--cs</code> 模式下应当能看到 <code>gpio-chip</code> 对应 <code>gpiochip1</code>，六个 <code>gpio-line</code> 的值依次为 11～16。这里恰好可以核对前面算出的时钟偏移 13。</p>
+<ul>
+<li><strong>引脚申请失败（<code>Device or resource busy</code>）</strong>　检查上次用 sysfs 测电平后是否还留着导出的引脚，或者另一个测试进程是否仍在运行。先确认占用者，再释放自己申请的引脚。</li>
+<li><strong>电平设置失败（<code>Invalid argument</code>）</strong>　先检查是否误用了 <code>ChipFd</code>，再检查 <code>mask</code> 是否选中了本次申请的引脚。在这版内核中，如果只写了 <code>1ULL &lt;&lt; 13</code>，六根线一根都选不中，就会返回 <code>EINVAL</code>。</li>
+<li><strong>GPIO 占用状态误判</strong>　<code>pinmux-pins</code> 用来核对引脚复用，实际占用还要结合 <code>/sys/kernel/debug/gpio</code> 查看。板上的 GPIO13 在前者显示 <code>GPIO UNCLAIMED</code>，后者却能看到它已经被 <code>boot</code> 指示灯占用。</li>
+<li><strong>sysfs 全局编号硬编码</strong>　sysfs 的全局起始编号可能随系统变化。移植时先查控制器标签，再核对组内偏移，最后按申请顺序填写掩码。</li>
+</ul>
+<h2 id="八、其他外设的-GPIO-接入与验证"><a href="#八、其他外设的-GPIO-接入与验证" class="headerlink" title="八、其他外设的 GPIO 接入与验证"></a>八、其他外设的 GPIO 接入与验证</h2><p>以另一块带有低电平复位引脚的模块为例。假设模块只需要一根 GPIO 复位线，接在 JP3-4，原屏幕已断开且测试程序已释放 GPIO44。</p>
+<ol>
+<li><strong>电气与时序要求</strong>　核对模块的供电、逻辑电平和共地连接，查明复位脉冲的最短持续时间及解除复位后的等待时间。</li>
+<li><strong>引脚复用与占用</strong>　根据原理图确认 JP3-4 对应 GPIO44，再通过 <code>pinmux-pins</code> 和 <code>/sys/kernel/debug/gpio</code> 确认该引脚已复用为 GPIO 且未被占用。</li>
+<li><strong>引脚申请与初始电平</strong>　申请 Bank1 的偏移量 <code>44 - 32 = 12</code>，将 <code>offsets[0]</code> 设为 <code>12</code>，<code>num_lines</code> 设为 <code>1</code>。若模块要求初始状态为解除复位，并沿用本文未设置 <code>ACTIVE_LOW</code> 的配置，申请输出时应将初始电平设为高。</li>
+<li><strong>复位与验证</strong>　设置 <code>mask = 0x01</code>，先写入 <code>bits = 0x00</code> 拉低复位线，保持手册规定的时间，再写入 <code>bits = 0x01</code> 解除复位。等待模块启动后，通过状态指示或通信响应确认复位结果。</li>
+</ol>
+<p>同一根 GPIO44 在屏幕程序中排在第二位，掩码为 <code>0x02</code>。单独申请时它排在第一位，掩码变为 <code>0x01</code>。<strong>组内偏移由硬件连接决定，掩码位由本次申请顺序决定。</strong></p>
+</article><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/MT7621/">MT7621</a><a class="post-meta__tags" href="/tags/OpenWrt/">OpenWrt</a><a class="post-meta__tags" href="/tags/SPI/">SPI</a><a class="post-meta__tags" href="/tags/%E5%A4%96%E8%AE%BE%E6%8E%A5%E5%85%A5/">外设接入</a><a class="post-meta__tags" href="/tags/ioctl/">ioctl</a><a class="post-meta__tags" href="/tags/GPIO/">GPIO</a><a class="post-meta__tags" href="/tags/ST7789V/">ST7789V</a></div><div class="post_share"></div></div><nav class="pagination-post" id="pagination"><div class="prev-post pull-left"><a href="/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/" title="MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）"><img class="cover" src="/img/linux.jpg" onerror="onerror=null;src='/img/404.jpg'" alt="cover of previous post"><div class="pagination-info"><div class="label">上一篇</div><div class="prev_info">MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）</div></div></a></div><div class="next-post pull-right"><a href="/2026/12/09/hlk_7621_kit/learning/mt7621-openwrt-flow-offload/" title="MT7621 OpenWrt 学习笔记（三）：转发加速与 flow offload 原理"><img class="cover" src="/img/linux.jpg" onerror="onerror=null;src='/img/404.jpg'" alt="cover of next post"><div class="pagination-info"><div class="label">下一篇</div><div class="next_info">MT7621 OpenWrt 学习笔记（三）：转发加速与 flow offload 原理</div></div></a></div></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><div><a href="/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/" title="OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型"><div class="cover" style="background: var(--default-bg-color)"></div><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-04</div><div class="title">OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型</div></div></a></div><div><a href="/2026/08/24/hlk_7621_kit/ascii/" title="HLK-7621 U-Boot(2026.07) ASCII 启动画面记录"><img class="cover" src="/img/openwrt/openwrt_text_blue_and_dark_blue.svg" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-08-24</div><div class="title">HLK-7621 U-Boot(2026.07) ASCII 启动画面记录</div></div></a></div><div><a href="/2026/08/24/hlk_7621_kit/flash/" title="HLK-7621 U-Boot(2026.07) Flash 布局记录"><img class="cover" src="/img/openwrt/openwrt_text_blue_and_dark_blue.svg" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-08-24</div><div class="title">HLK-7621 U-Boot(2026.07) Flash 布局记录</div></div></a></div><div><a href="/2026/08/26/hlk_7621_kit/knowledge/" title="HLK-7621-uboot(2026.07)笔记-knowledge"><img class="cover" src="/img/openwrt/openwrt_text_blue_and_dark_blue.svg" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-08-26</div><div class="title">HLK-7621-uboot(2026.07)笔记-knowledge</div></div></a></div><div><a href="/2026/08/27/hlk_7621_kit/boot-method/" title="HLK-7621 U-Boot(2026.07) 启动方式分析"><img class="cover" src="/img/openwrt/openwrt_text_blue_and_dark_blue.svg" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-08-27</div><div class="title">HLK-7621 U-Boot(2026.07) 启动方式分析</div></div></a></div><div><a href="/2026/08/24/hlk_7621_kit/mt7621-gpio13-led/" title="OpenWrt MT7621 GPIO13 LED 配置"><img class="cover" src="/img/openwrt/openwrt_text_blue_and_dark_blue.svg" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-08-24</div><div class="title">OpenWrt MT7621 GPIO13 LED 配置</div></div></a></div></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info"><div class="is-center"><div class="avatar-img"><img src="https://avatars.githubusercontent.com/u/76079782?v=4" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info__name">yjrqz777</div><div class="author-info__description">杂学家</div></div><div class="card-info-data site-data is-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">56</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">127</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">8</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/yjrqz777"><i class="fab fa-github"></i><span>Find me</span></a><div class="card-info-social-icons is-center"><a class="social-icon" href="https://github.com/yjrqz777" target="_blank" title="Github"><i class="fab fa-github" style="color: #24292e;"></i></a><a class="social-icon" href="mailto:yjrqz77@gmail.com" target="_blank" title="Email"><i class="fas fa-envelope" style="color: #4a7dbe;"></i></a></div></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">什么也没......</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#TL-DR%EF%BC%88%E6%A0%B8%E5%BF%83%E9%80%9F%E8%A7%88%EF%BC%89"><span class="toc-number">1.</span> <span class="toc-text">TL;DR（核心速览）</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%BC%A9%E5%86%99%E8%AF%B4%E6%98%8E"><span class="toc-number">2.</span> <span class="toc-text">缩写说明</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81ST7789V-%E8%BD%AF%E4%BB%B6-SPI-%E7%9A%84-GPIO-%E6%8E%A7%E5%88%B6"><span class="toc-number">3.</span> <span class="toc-text">一、ST7789V 软件 SPI 的 GPIO 控制</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81ioctl-%E5%87%BD%E6%95%B0%E5%8E%9F%E5%9E%8B%E4%B8%8E%E5%91%BD%E4%BB%A4%E7%BC%96%E7%A0%81"><span class="toc-number">4.</span> <span class="toc-text">二、ioctl 函数原型与命令编码</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E5%87%BD%E6%95%B0%E5%A3%B0%E6%98%8E%E3%80%81%E5%8F%82%E6%95%B0%E4%B8%8E%E8%BF%94%E5%9B%9E%E5%80%BC"><span class="toc-number">4.1.</span> <span class="toc-text">1. 函数声明、参数与返回值</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E5%91%BD%E4%BB%A4%E5%8F%B7%E7%BC%96%E7%A0%81%E4%B8%8E%E6%95%B0%E6%8D%AE%E4%BC%A0%E9%80%92%E6%96%B9%E5%90%91"><span class="toc-number">4.2.</span> <span class="toc-text">2. 命令号编码与数据传递方向</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81GPIO-%E6%8E%A7%E5%88%B6%E5%99%A8%E4%B8%8E%E5%BC%95%E8%84%9A%E7%BB%84%E7%9A%84%E6%96%87%E4%BB%B6%E6%8F%8F%E8%BF%B0%E7%AC%A6"><span class="toc-number">5.</span> <span class="toc-text">三、GPIO 控制器与引脚组的文件描述符</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81GPIO-%E5%BC%95%E8%84%9A%E7%BC%96%E5%8F%B7%E3%80%81%E7%BB%84%E5%86%85%E5%81%8F%E7%A7%BB%E4%B8%8E%E6%8E%A9%E7%A0%81%E4%BD%8D%E7%9A%84%E6%8D%A2%E7%AE%97"><span class="toc-number">6.</span> <span class="toc-text">四、GPIO 引脚编号、组内偏移与掩码位的换算</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E6%8E%92%E9%92%88%E4%BD%8D%E7%BD%AE%E4%B8%8E-GPIO-%E7%BC%96%E5%8F%B7%E6%98%A0%E5%B0%84"><span class="toc-number">6.1.</span> <span class="toc-text">1. 排针位置与 GPIO 编号映射</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E5%BC%95%E8%84%9A%E9%80%89%E6%8B%A9%E6%8E%A9%E7%A0%81-mask-%E4%B8%8E%E9%80%BB%E8%BE%91%E5%80%BC-bits"><span class="toc-number">6.2.</span> <span class="toc-text">2. 引脚选择掩码 mask 与逻辑值 bits</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81GPIO-%E7%94%B5%E5%B9%B3%E8%AE%BE%E7%BD%AE%E7%9A%84%E5%86%85%E6%A0%B8%E8%B0%83%E7%94%A8%E6%B5%81%E7%A8%8B"><span class="toc-number">7.</span> <span class="toc-text">五、GPIO 电平设置的内核调用流程</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AD%E3%80%81%E8%BD%AF%E4%BB%B6-SPI-%E5%85%A8%E5%B1%8F%E5%88%B7%E6%96%B0%E7%9A%84%E7%B3%BB%E7%BB%9F%E8%B0%83%E7%94%A8%E5%BC%80%E9%94%80"><span class="toc-number">8.</span> <span class="toc-text">六、软件 SPI 全屏刷新的系统调用开销</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%83%E3%80%81%E5%BC%80%E5%8F%91%E6%9D%BF%E9%AA%8C%E8%AF%81%E4%B8%8E%E5%B8%B8%E8%A7%81%E9%94%99%E8%AF%AF%E6%8E%92%E6%9F%A5"><span class="toc-number">9.</span> <span class="toc-text">七、开发板验证与常见错误排查</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AB%E3%80%81%E5%85%B6%E4%BB%96%E5%A4%96%E8%AE%BE%E7%9A%84-GPIO-%E6%8E%A5%E5%85%A5%E4%B8%8E%E9%AA%8C%E8%AF%81"><span class="toc-number">10.</span> <span class="toc-text">八、其他外设的 GPIO 接入与验证</span></a></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item"><a class="thumbnail" href="/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/" title="MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）"><img src="/img/linux.jpg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）"/></a><div class="content"><a class="title" href="/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/" title="MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）">MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）</a><time datetime="2026-12-13T06:55:00.000Z" title="发表于 2026-12-13 14:55:00">2026-12-13</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-ioctl-and-gpio/" title="MT7621 OpenWrt 外设接入——基于 ioctl 的 GPIO 控制"><img src="/img/linux.jpg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="MT7621 OpenWrt 外设接入——基于 ioctl 的 GPIO 控制"/></a><div class="content"><a class="title" href="/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-ioctl-and-gpio/" title="MT7621 OpenWrt 外设接入——基于 ioctl 的 GPIO 控制">MT7621 OpenWrt 外设接入——基于 ioctl 的 GPIO 控制</a><time datetime="2026-12-13T06:24:00.000Z" title="发表于 2026-12-13 14:24:00">2026-12-13</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/09/hlk_7621_kit/learning/mt7621-openwrt-flow-offload/" title="MT7621 OpenWrt 学习笔记（三）：转发加速与 flow offload 原理"><img src="/img/linux.jpg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="MT7621 OpenWrt 学习笔记（三）：转发加速与 flow offload 原理"/></a><div class="content"><a class="title" href="/2026/12/09/hlk_7621_kit/learning/mt7621-openwrt-flow-offload/" title="MT7621 OpenWrt 学习笔记（三）：转发加速与 flow offload 原理">MT7621 OpenWrt 学习笔记（三）：转发加速与 flow offload 原理</a><time datetime="2026-12-09T14:32:00.000Z" title="发表于 2026-12-09 22:32:00">2026-12-09</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/" title="MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离"><img src="/img/linux.jpg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离"/></a><div class="content"><a class="title" href="/2026/12/08/hlk_7621_kit/learning/mt7621-openwrt-dsa-and-vlan/" title="MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离">MT7621 OpenWrt 学习笔记（二）：DSA 网口模型与 VLAN 隔离</a><time datetime="2026-12-08T11:45:00.000Z" title="发表于 2026-12-08 19:45:00">2026-12-08</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/12/04/hlk_7621_kit/mt7621-openwrt-spi-display-guide/" title="OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型">OpenWrt（MT7621）SPI 点亮小屏入门指南：从 pinctrl、compatible 到 fbtft 与 DRM 选型</a><time datetime="2026-12-04T03:01:08.000Z" title="发表于 2026-12-04 11:01:08">2026-12-04</time></div></div></div></div></div></div></main><footer id="footer"><div id="footer-wrap"><div class="copyright">&copy;2023 - 2026 By yjrqz777</div><div class="framework-info"><span>框架 </span><a target="_blank" rel="noopener" href="https://hexo.io">Hexo</a><span class="footer-separator">|</span><span>主题 </span><a target="_blank" rel="noopener" href="https://github.com/jerryc127/hexo-theme-butterfly">Butterfly</a></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="浅色和深色模式转换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside_config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js"></script><script src="/js/main.js"></script><script src="https://cdn.jsdelivr.net/npm/@fancyapps/ui/dist/fancybox/fancybox.umd.min.js"></script><div class="js-pjax"><script>(() => {
+  const $mermaidWrap = document.querySelectorAll('#article-container .mermaid-wrap')
+  if ($mermaidWrap.length) {
+    window.runMermaid = () => {
+      window.loadMermaid = true
+      const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default'
+
+      Array.from($mermaidWrap).forEach((item, index) => {
+        const mermaidSrc = item.firstElementChild
+        const mermaidThemeConfig = '%%{init:{ \'theme\':\'' + theme + '\'}}%%\n'
+        const mermaidID = 'mermaid-' + index
+        const mermaidDefinition = mermaidThemeConfig + mermaidSrc.textContent
+        mermaid.mermaidAPI.render(mermaidID, mermaidDefinition, (svgCode) => {
+          mermaidSrc.insertAdjacentHTML('afterend', svgCode)
+        })
+      })
+    }
+
+    const loadMermaid = () => {
+      window.loadMermaid ? runMermaid() : getScript('https://cdn.jsdelivr.net/npm/mermaid@9.4.3/dist/mermaid.min.js').then(runMermaid)
+    }
+
+    window.pjax ? loadMermaid() : document.addEventListener('DOMContentLoaded', loadMermaid)
+  }
+})()</script></div><script id="click-heart" src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/dist/click-heart.min.js" async="async" mobile="true"></script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aplayer/dist/APlayer.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/aplayer/dist/APlayer.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/metingjs/dist/Meting.min.js"></script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script></div><!-- hexo injector body_end start --><script type="text/javascript">
+  (function () {
+    var nodes = document.querySelectorAll('pre.mermaid');
+    if (!nodes.length || window.__hexoMermaidLoaded) return;
+
+    window.__hexoMermaidLoaded = true;
+
+    function renderMermaid () {
+      if (!window.mermaid) return;
+
+      window.mermaid.initialize({"startOnLoad":false,"theme":"default"});
+
+      if (typeof window.mermaid.run === 'function') {
+        window.mermaid.run({ nodes: Array.prototype.slice.call(nodes) });
+      } else if (typeof window.mermaid.init === 'function') {
+        window.mermaid.init(undefined, nodes);
+      }
+    }
+
+    if (window.mermaid) {
+      renderMermaid();
+      return;
+    }
+
+    var script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/mermaid@9.4.3/dist/mermaid.min.js';
+    script.onload = renderMermaid;
+    document.head.appendChild(script);
+  })();
+</script><!-- hexo injector body_end end --></body></html>

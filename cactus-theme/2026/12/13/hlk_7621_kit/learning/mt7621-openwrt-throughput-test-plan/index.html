@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang=zh>
+<head>
+    <!-- so meta -->
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="HandheldFriendly" content="True">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <meta name="description" content="记录 MT7621 千兆转发压测的完整执行方案，包含拓扑、三轮测试流程、命令与判读标准，供条件具备后照单执行。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）">
+<meta property="og:url" content="http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/index.html">
+<meta property="og:site_name" content="YJRQZ777">
+<meta property="og:description" content="记录 MT7621 千兆转发压测的完整执行方案，包含拓扑、三轮测试流程、命令与判读标准，供条件具备后照单执行。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-13T06:55:00.000Z">
+<meta property="article:modified_time" content="2026-12-13T06:56:38.168Z">
+<meta property="article:author" content="yjrqz777">
+<meta property="article:tag" content="MT7621">
+<meta property="article:tag" content="OpenWrt">
+<meta property="article:tag" content="offload">
+<meta property="article:tag" content="iperf3">
+<meta property="article:tag" content="压测">
+<meta name="twitter:card" content="summary">
+    
+    
+      
+        
+          <link rel="shortcut icon" href="/cactus-theme/img/star.ico">
+        
+      
+      
+        
+          <link rel="icon" type="image/png" href="/cactus-theme/img/star.ico" sizes="192x192">
+        
+      
+      
+        
+          <link rel="apple-touch-icon" sizes="180x180" href="/cactus-theme/img/star.ico">
+        
+      
+    
+    <!-- title -->
+    <title>MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）</title>
+    <!-- async scripts -->
+    <!-- Google Analytics -->
+
+
+    <!-- Umami Analytics -->
+
+
+    <!-- styles -->
+    
+<link rel="stylesheet" href="/cactus-theme/css/style.css">
+
+    <!-- persian styles -->
+    
+    <!-- rss -->
+    
+    
+	<!-- mathjax -->
+	
+<meta name="generator" content="Hexo 6.3.0"></head>
+
+<body class="max-width mx-auto px3 ltr">
+    
+      <div id="header-post">
+  <a id="menu-icon" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="menu-icon-tablet" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="top-icon-tablet" href="#" aria-label="顶部" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');" style="display:none;"><i class="fa-solid fa-chevron-up fa-lg"></i></a>
+  <span id="menu">
+    <span id="nav">
+      <ul>
+        <!--
+       --><li><a href="/cactus-theme/">首页</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/about/">关于</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/archives/">归档</a></li><!--
+     --><!--
+       --><li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li><!--
+     -->
+      </ul>
+    </span>
+    <br/>
+    <span id="actions">
+      <ul>
+        
+        
+        <li><a class="icon" aria-label="下一篇" href="/cactus-theme/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-ioctl-and-gpio/"><i class="fa-solid fa-chevron-right" aria-hidden="true" onmouseover="$('#i-next').toggle();" onmouseout="$('#i-next').toggle();"></i></a></li>
+        
+        <li><a class="icon" aria-label="返回顶部" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up" aria-hidden="true" onmouseover="$('#i-top').toggle();" onmouseout="$('#i-top').toggle();"></i></a></li>
+        <li><a class="icon" aria-label="分享文章" href="#"><i class="fa-solid fa-share-alt" aria-hidden="true" onmouseover="$('#i-share').toggle();" onmouseout="$('#i-share').toggle();" onclick="$('#share').toggle();return false;"></i></a></li>
+      </ul>
+      <span id="i-prev" class="info" style="display:none;">上一篇</span>
+      <span id="i-next" class="info" style="display:none;">下一篇</span>
+      <span id="i-top" class="info" style="display:none;">返回顶部</span>
+      <span id="i-share" class="info" style="display:none;">分享文章</span>
+    </span>
+    <br/>
+    <div id="share" style="display: none">
+      <ul>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.facebook.com/sharer.php?u=http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/"><i class="fab fa-facebook " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://twitter.com/share?url=http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/&text=MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）"><i class="fab fa-twitter " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.linkedin.com/shareArticle?url=http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/&title=MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）"><i class="fab fa-linkedin " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://pinterest.com/pin/create/bookmarklet/?url=http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/&is_video=false&description=MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）"><i class="fab fa-pinterest " aria-hidden="true"></i></a></li>
+  <li><a class="icon" href="mailto:?subject=MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）&body=Check out this article: http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/"><i class="fa-solid fa-envelope " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://getpocket.com/save?url=http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/&title=MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）"><i class="fab fa-get-pocket " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://reddit.com/submit?url=http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/&title=MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）"><i class="fab fa-reddit " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.stumbleupon.com/submit?url=http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/&title=MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）"><i class="fab fa-stumbleupon " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://digg.com/submit?url=http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/&title=MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）"><i class="fab fa-digg " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.tumblr.com/share/link?url=http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/&name=MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）&description=&lt;h2 id=&#34;TL-DR（核心速览）&#34;&gt;&lt;a href=&#34;#TL-DR（核心速览）&#34; class=&#34;headerlink&#34; title=&#34;TL;DR（核心速览）&#34;&gt;&lt;/a&gt;TL;DR（核心速览）&lt;/h2&gt;&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;状态&lt;/strong&gt;：本文是执行清单，尚未实测，数据表保持空白。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;目的&lt;/strong&gt;：用同一套拓扑与命令，对比三种转发模式的吞吐与 CPU 软中断占用，作为阶段一的验收材料。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;前提&lt;/strong&gt;：必须在开发板两侧各接一个可运行 iperf3 的端点，流量要穿过 WAN 与 LAN 两个口。&lt;/li&gt;
+&lt;/ul&gt;"><i class="fab fa-tumblr " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://news.ycombinator.com/submitlink?u=http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/&t=MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）"><i class="fab fa-hacker-news " aria-hidden="true"></i></a></li>
+</ul>
+
+    </div>
+    
+    
+      <div id="toc">
+        <ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#TL-DR%EF%BC%88%E6%A0%B8%E5%BF%83%E9%80%9F%E8%A7%88%EF%BC%89"><span class="toc-number">1.</span> <span class="toc-text">TL;DR（核心速览）</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%BC%A9%E5%86%99%E8%AF%B4%E6%98%8E"><span class="toc-number">2.</span> <span class="toc-text">缩写说明</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81%E6%B5%8B%E8%AF%95%E7%9B%AE%E6%A0%87"><span class="toc-number">3.</span> <span class="toc-text">一、测试目标</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E8%A6%81%E8%AF%81%E6%98%8E%E7%9A%84%E4%B8%89%E4%BB%B6%E4%BA%8B"><span class="toc-number">3.1.</span> <span class="toc-text">1. 要证明的三件事</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E8%A6%81%E5%AD%A6%E4%B9%A0%E7%9A%84%E5%9B%9B%E9%A1%B9%E8%83%BD%E5%8A%9B"><span class="toc-number">3.2.</span> <span class="toc-text">2. 要学习的四项能力</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81%E6%8B%93%E6%89%91%E4%B8%8E%E7%AB%AF%E7%82%B9"><span class="toc-number">4.</span> <span class="toc-text">二、拓扑与端点</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E6%AD%A3%E7%A1%AE%E7%9A%84%E6%95%B0%E6%8D%AE%E8%B7%AF%E5%BE%84"><span class="toc-number">4.1.</span> <span class="toc-text">1. 正确的数据路径</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E4%B8%8D%E6%88%90%E7%AB%8B%E7%9A%84%E8%B7%AF%E5%BE%84"><span class="toc-number">4.2.</span> <span class="toc-text">2. 不成立的路径</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E7%AB%AF%E7%82%B9%E6%90%AD%E5%BB%BA%E7%9A%84%E4%B8%89%E7%A7%8D%E6%96%B9%E6%A1%88"><span class="toc-number">4.3.</span> <span class="toc-text">3. 端点搭建的三种方案</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-%E5%9C%B0%E5%9D%80%E8%A7%84%E5%88%92"><span class="toc-number">4.4.</span> <span class="toc-text">4. 地址规划</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81%E6%B5%8B%E8%AF%95%E5%89%8D%E5%87%86%E5%A4%87"><span class="toc-number">5.</span> <span class="toc-text">三、测试前准备</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81%E4%B8%89%E8%BD%AE%E6%B5%8B%E8%AF%95%E6%B5%81%E7%A8%8B"><span class="toc-number">6.</span> <span class="toc-text">四、三轮测试流程</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E7%AC%AC%E4%B8%80%E8%BD%AE%EF%BC%9A%E4%B8%A4%E7%A7%8D%E5%8A%A0%E9%80%9F%E5%85%A8%E9%83%A8%E5%85%B3%E9%97%AD"><span class="toc-number">6.1.</span> <span class="toc-text">1. 第一轮：两种加速全部关闭</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E7%AC%AC%E4%BA%8C%E8%BD%AE%EF%BC%9A%E4%BB%85%E5%BC%80%E5%90%AF%E8%BD%AF%E4%BB%B6%E5%BF%AB%E9%80%9F%E8%B7%AF%E5%BE%84"><span class="toc-number">6.2.</span> <span class="toc-text">2. 第二轮：仅开启软件快速路径</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E7%AC%AC%E4%B8%89%E8%BD%AE%EF%BC%9A%E5%8F%A0%E5%8A%A0%E7%A1%AC%E4%BB%B6%E5%8D%B8%E8%BD%BD"><span class="toc-number">6.3.</span> <span class="toc-text">3. 第三轮：叠加硬件卸载</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81%E8%AE%B0%E5%BD%95%E8%A1%A8"><span class="toc-number">7.</span> <span class="toc-text">五、记录表</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AD%E3%80%81%E5%88%A4%E8%AF%BB%E6%A0%87%E5%87%86"><span class="toc-number">8.</span> <span class="toc-text">六、判读标准</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%83%E3%80%81%E5%B8%B8%E8%A7%81%E5%BC%82%E5%B8%B8%E4%B8%8E%E5%A4%84%E7%90%86%E9%A1%BA%E5%BA%8F"><span class="toc-number">9.</span> <span class="toc-text">七、常见异常与处理顺序</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AB%E3%80%81%E6%9D%A1%E4%BB%B6%E5%85%B7%E5%A4%87%E5%90%8E%E7%9A%84%E6%89%A7%E8%A1%8C%E6%B8%85%E5%8D%95"><span class="toc-number">10.</span> <span class="toc-text">八、条件具备后的执行清单</span></a></li></ol>
+      </div>
+    
+  </span>
+</div>
+
+    
+    <div class="content index py4 ">
+        
+        <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+  <header>
+    
+    <h1 class="posttitle p-name" itemprop="name headline">
+        MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）
+    </h1>
+
+
+
+    <div class="meta">
+      <span class="author p-author h-card" itemprop="author" itemscope itemtype="http://schema.org/Person">
+        <span class="p-name" itemprop="name">yjrqz777</span>
+      </span>
+      
+    <div class="postdate">
+      
+        <time datetime="2026-12-13T06:55:00.000Z" class="dt-published" itemprop="datePublished">2026-12-13</time>
+        
+      
+    </div>
+
+
+      
+    <div class="article-category">
+        <i class="fa-solid fa-archive"></i>
+        <a class="category-link" href="/cactus-theme/categories/openwrt/">openwrt</a>
+    </div>
+
+
+      
+    <div class="article-tag">
+        <i class="fa-solid fa-tag"></i>
+        <a class="p-category" href="/cactus-theme/tags/MT7621/" rel="tag">MT7621</a>, <a class="p-category" href="/cactus-theme/tags/OpenWrt/" rel="tag">OpenWrt</a>, <a class="p-category" href="/cactus-theme/tags/iperf3/" rel="tag">iperf3</a>, <a class="p-category" href="/cactus-theme/tags/offload/" rel="tag">offload</a>, <a class="p-category" href="/cactus-theme/tags/%E5%8E%8B%E6%B5%8B/" rel="tag">压测</a>
+    </div>
+
+
+    </div>
+  </header>
+  
+
+  <div class="content e-content" itemprop="articleBody">
+    <h2 id="TL-DR（核心速览）"><a href="#TL-DR（核心速览）" class="headerlink" title="TL;DR（核心速览）"></a>TL;DR（核心速览）</h2><ul>
+<li><strong>状态</strong>：本文是执行清单，尚未实测，数据表保持空白。</li>
+<li><strong>目的</strong>：用同一套拓扑与命令，对比三种转发模式的吞吐与 CPU 软中断占用，作为阶段一的验收材料。</li>
+<li><strong>前提</strong>：必须在开发板两侧各接一个可运行 iperf3 的端点，流量要穿过 WAN 与 LAN 两个口。</li>
+</ul>
+<span id="more"></span>
+
+<h2 id="缩写说明"><a href="#缩写说明" class="headerlink" title="缩写说明"></a>缩写说明</h2><table>
+<thead>
+<tr>
+<th>缩写</th>
+<th>全称</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>TL;DR</td>
+<td>Too Long; Didn’t Read</td>
+<td>太长不看，即核心速览</td>
+</tr>
+<tr>
+<td>CPU</td>
+<td>Central Processing Unit</td>
+<td>处理器核心</td>
+</tr>
+<tr>
+<td>LAN</td>
+<td>Local Area Network</td>
+<td>局域网，此处指内网侧接口</td>
+</tr>
+<tr>
+<td>WAN</td>
+<td>Wide Area Network</td>
+<td>广域网，此处指外网侧接口</td>
+</tr>
+<tr>
+<td>NAT</td>
+<td>Network Address Translation</td>
+<td>网络地址转换</td>
+</tr>
+<tr>
+<td>PPE</td>
+<td>Packet Processing Engine</td>
+<td>数据包处理引擎，芯片内转发加速单元</td>
+</tr>
+<tr>
+<td>sirq</td>
+<td>Soft IRQ</td>
+<td>软中断，网络收发下半部的处理开销</td>
+</tr>
+<tr>
+<td>pps</td>
+<td>Packets Per Second</td>
+<td>每秒报文数</td>
+</tr>
+</tbody></table>
+<h2 id="一、测试目标"><a href="#一、测试目标" class="headerlink" title="一、测试目标"></a>一、测试目标</h2><h3 id="1-要证明的三件事"><a href="#1-要证明的三件事" class="headerlink" title="1. 要证明的三件事"></a>1. 要证明的三件事</h3><ol>
+<li>硬件加速确实改变了报文的处理路径，可以由 CPU 软中断占比的变化直接观测。</li>
+<li>三种转发模式在吞吐与 CPU 开销上存在可量化的差异。</li>
+<li>对双 GMAC 拓扑、DSA 网口结构与快速路径的理解与实测结果一致。</li>
+</ol>
+<h3 id="2-要学习的四项能力"><a href="#2-要学习的四项能力" class="headerlink" title="2. 要学习的四项能力"></a>2. 要学习的四项能力</h3><ol>
+<li>对照实验方法：一次只改变一个变量。</li>
+<li>性能观测工具的使用：软中断、流表、连接跟踪、进程占用。</li>
+<li>瓶颈定位顺序：线材与端口速率、对端处理能力、单流限制、防火墙规则。</li>
+<li>将数据整理为结论的表达能力。</li>
+</ol>
+<h2 id="二、拓扑与端点"><a href="#二、拓扑与端点" class="headerlink" title="二、拓扑与端点"></a>二、拓扑与端点</h2><h3 id="1-正确的数据路径"><a href="#1-正确的数据路径" class="headerlink" title="1. 正确的数据路径"></a>1. 正确的数据路径</h3><p>流量必须从一侧进入、另一侧离开，才会命中转发链：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">  客户端 B                被测：开发板                  服务端：电脑</span><br><span class="line">192.168.1.x    ──网线──►  LAN 口 ──► 交换机 ──► CPU 转发 ──► WAN 口 ──网线──► 192.168.100.2</span><br><span class="line">iperf3 -c                                                      iperf3 -s</span><br></pre></td></tr></table></figure>
+
+<p>去程与回程各走一次完整转发，中间发生 SNAT 改写与连接跟踪查表，这部分正是加速机制作用的范围。</p>
+<h3 id="2-不成立的路径"><a href="#2-不成立的路径" class="headerlink" title="2. 不成立的路径"></a>2. 不成立的路径</h3><p>若只在 LAN 侧对打，例如让开发板自身运行 iperf3 与设备 B 互测，报文走的是本机收发路径，不产生转发，加速开关不会带来任何差异。</p>
+<h3 id="3-端点搭建的三种方案"><a href="#3-端点搭建的三种方案" class="headerlink" title="3. 端点搭建的三种方案"></a>3. 端点搭建的三种方案</h3><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>组成</th>
+<th>适用条件</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td>电脑接 WAN 口，设备 B 接 LAN 口</td>
+<td>B 能通过 SSH 登录并安装 iperf3</td>
+</tr>
+<tr>
+<td>B</td>
+<td>电脑接 LAN 口，USB 千兆网卡接 WAN 口，用 network namespace 隔离</td>
+<td>手头只有一台电脑</td>
+</tr>
+<tr>
+<td>C</td>
+<td>借用树莓派、NAS、旧笔记本等设备</td>
+<td>有额外设备可用</td>
+</tr>
+</tbody></table>
+<p>方案 B 的最低成本做法是为电脑增加一块 USB 千兆网卡（认准 RTL8153 一类千兆型号，避免插在 USB 2.0 口上被限速）。命名空间把该网卡隔离成独立协议栈，使两端不再共用本机地址。</p>
+<h3 id="4-地址规划"><a href="#4-地址规划" class="headerlink" title="4. 地址规划"></a>4. 地址规划</h3><table>
+<thead>
+<tr>
+<th>角色</th>
+<th>地址</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>开发板 WAN 口</td>
+<td><code>192.168.100.1/24</code></td>
+<td>与外网侧端点同网段</td>
+</tr>
+<tr>
+<td>外网侧端点</td>
+<td><code>192.168.100.2/24</code></td>
+<td>网关指向 <code>192.168.100.1</code></td>
+</tr>
+<tr>
+<td>开发板 LAN 口</td>
+<td><code>192.168.1.1/24</code></td>
+<td>负责给内网侧端点分配地址</td>
+</tr>
+<tr>
+<td>内网侧端点</td>
+<td><code>192.168.1.x</code></td>
+<td>由开发板分配或手工配置</td>
+</tr>
+</tbody></table>
+<h2 id="三、测试前准备"><a href="#三、测试前准备" class="headerlink" title="三、测试前准备"></a>三、测试前准备</h2><p>在开发板上安装测试工具：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">opkg update</span><br></pre></td></tr></table></figure>
+
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">opkg install iperf3 sysstat</span><br></pre></td></tr></table></figure>
+
+<p>若 <code>mpstat</code> 不可用，改用 <code>top -d 1</code> 观察 <code>si</code> 列。</p>
+<p>在两台端点上安装 iperf3。OpenWrt 设备同样使用包管理器安装：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">opkg install iperf3</span><br></pre></td></tr></table></figure>
+
+<p>确认两侧连通。在内网侧端点执行：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">ping -c 4 192.168.100.2</span><br></pre></td></tr></table></figure>
+
+<p>能通说明转发链正常，可以进入正式测试。</p>
+<h2 id="四、三轮测试流程"><a href="#四、三轮测试流程" class="headerlink" title="四、三轮测试流程"></a>四、三轮测试流程</h2><p>三轮之间只改变防火墙的两个开关，其余条件完全一致。</p>
+<h3 id="1-第一轮：两种加速全部关闭"><a href="#1-第一轮：两种加速全部关闭" class="headerlink" title="1. 第一轮：两种加速全部关闭"></a>1. 第一轮：两种加速全部关闭</h3><figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">uci <span class="built_in">set</span> firewall.@defaults[0].flow_offloading=<span class="string">&#x27;0&#x27;</span></span><br></pre></td></tr></table></figure>
+
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">uci <span class="built_in">set</span> firewall.@defaults[0].flow_offloading_hw=<span class="string">&#x27;0&#x27;</span></span><br></pre></td></tr></table></figure>
+
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">uci commit firewall</span><br></pre></td></tr></table></figure>
+
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">/etc/init.d/firewall reload</span><br></pre></td></tr></table></figure>
+
+<p>确认没有流表生成：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">nft list flowtable</span><br></pre></td></tr></table></figure>
+
+<p>在外网侧端点启动服务：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">iperf3 -s</span><br></pre></td></tr></table></figure>
+
+<p>在内网侧端点执行单向测试：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">iperf3 -c 192.168.100.2 -P 4 -t 30</span><br></pre></td></tr></table></figure>
+
+<p>同时另开终端，在开发板上观察处理器占用：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">mpstat -P ALL 1</span><br></pre></td></tr></table></figure>
+
+<p>单向结束后执行双向测试：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">iperf3 -c 192.168.100.2 -P 4 -t 30 --bidir</span><br></pre></td></tr></table></figure>
+
+<h3 id="2-第二轮：仅开启软件快速路径"><a href="#2-第二轮：仅开启软件快速路径" class="headerlink" title="2. 第二轮：仅开启软件快速路径"></a>2. 第二轮：仅开启软件快速路径</h3><figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">uci <span class="built_in">set</span> firewall.@defaults[0].flow_offloading=<span class="string">&#x27;1&#x27;</span></span><br></pre></td></tr></table></figure>
+
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">uci commit firewall</span><br></pre></td></tr></table></figure>
+
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">/etc/init.d/firewall reload</span><br></pre></td></tr></table></figure>
+
+<p>确认流表已生成，且不包含卸载标记：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">nft list flowtable</span><br></pre></td></tr></table></figure>
+
+<p>重复上一轮的四条测试命令，记录同样的指标。</p>
+<h3 id="3-第三轮：叠加硬件卸载"><a href="#3-第三轮：叠加硬件卸载" class="headerlink" title="3. 第三轮：叠加硬件卸载"></a>3. 第三轮：叠加硬件卸载</h3><figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">uci <span class="built_in">set</span> firewall.@defaults[0].flow_offloading_hw=<span class="string">&#x27;1&#x27;</span></span><br></pre></td></tr></table></figure>
+
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">uci commit firewall</span><br></pre></td></tr></table></figure>
+
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">/etc/init.d/firewall reload</span><br></pre></td></tr></table></figure>
+
+<p>确认流表出现卸载标记，缺少标记说明硬件探测未通过：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">nft list flowtable</span><br></pre></td></tr></table></figure>
+
+<p>查看连接跟踪中的卸载标记。部分内核版本不输出该标记，不能单独作为判据：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">grep OFFLOAD /proc/net/nf_conntrack</span><br></pre></td></tr></table></figure>
+
+<p>重复同样的测试命令并记录。</p>
+<h2 id="五、记录表"><a href="#五、记录表" class="headerlink" title="五、记录表"></a>五、记录表</h2><table>
+<thead>
+<tr>
+<th>模式</th>
+<th>单向吞吐</th>
+<th>双向吞吐</th>
+<th>路由器 sirq 峰值</th>
+<th>流表卸载标记</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>全关</td>
+<td></td>
+<td></td>
+<td></td>
+<td>无</td>
+<td></td>
+</tr>
+<tr>
+<td>软件 offload</td>
+<td></td>
+<td></td>
+<td></td>
+<td>无</td>
+<td></td>
+</tr>
+<tr>
+<td>硬件 offload</td>
+<td></td>
+<td></td>
+<td></td>
+<td>有</td>
+<td></td>
+</tr>
+</tbody></table>
+<p>建议同时记录两组补充数据：</p>
+<ul>
+<li>小包测试：以 64 字节报文持续发送，记录 <code>pps</code>，用以反映转发路径的报文处理效率。</li>
+<li>长时间测试：任选一组配置连续运行 30 分钟以上，记录是否出现丢包或重传。</li>
+</ul>
+<h2 id="六、判读标准"><a href="#六、判读标准" class="headerlink" title="六、判读标准"></a>六、判读标准</h2><ol>
+<li>吞吐上升与路由器软中断下降同时出现，才可判定加速生效。</li>
+<li>若两轮数字接近，先检查流表是否真正生成，再检查配置是否改在正确的选项上。</li>
+<li>若第三轮重载时出现硬件探测失败提示，应如实记录为「该拓扑下硬件卸载不可用」，这本身是有效结论。</li>
+</ol>
+<h2 id="七、常见异常与处理顺序"><a href="#七、常见异常与处理顺序" class="headerlink" title="七、常见异常与处理顺序"></a>七、常见异常与处理顺序</h2><table>
+<thead>
+<tr>
+<th>现象</th>
+<th>优先检查</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>吞吐卡在 100Mbps 左右</td>
+<td>网线与端口速率</td>
+<td>对端设备百兆口或劣质线材是首要原因</td>
+</tr>
+<tr>
+<td>三轮数据几乎相同</td>
+<td>流表与开关</td>
+<td>确认 <code>nft list flowtable</code> 是否生成、选项索引是否正确</td>
+</tr>
+<tr>
+<td>硬件轮重载报降级提示</td>
+<td>卸载能力探测</td>
+<td>属于真实限制，记录结论即可</td>
+</tr>
+<tr>
+<td>单向正常、双向骤降</td>
+<td>对端 CPU</td>
+<td>两端共用一台设备时更明显，属于端点瓶颈</td>
+</tr>
+</tbody></table>
+<h2 id="八、条件具备后的执行清单"><a href="#八、条件具备后的执行清单" class="headerlink" title="八、条件具备后的执行清单"></a>八、条件具备后的执行清单</h2><ul>
+<li><input disabled="" type="checkbox"> 确定端点搭建方案并完成接线</li>
+<li><input disabled="" type="checkbox"> 开发板安装 iperf3 与 sysstat</li>
+<li><input disabled="" type="checkbox"> 配置 WAN 口静态地址，确认两侧可互通</li>
+<li><input disabled="" type="checkbox"> 第一轮：关闭两种加速，完成单向与双向测试</li>
+<li><input disabled="" type="checkbox"> 第二轮：开启软件快速路径，完成测试</li>
+<li><input disabled="" type="checkbox"> 第三轮：开启硬件卸载，确认卸载标记</li>
+<li><input disabled="" type="checkbox"> 记录小包 pps 与长时间稳定性数据</li>
+<li><input disabled="" type="checkbox"> 填写记录表并整理为对比报告</li>
+<li><input disabled="" type="checkbox"> 补充「为何软中断居高与骤降」的成因分析</li>
+</ul>
+
+  </div>
+</article>
+
+
+
+        
+          <div id="footer-post-container">
+  <div id="footer-post">
+
+    <div id="nav-footer" style="display: none">
+      <ul>
+        
+          <li><a href="/cactus-theme/">首页</a></li>
+        
+          <li><a href="/cactus-theme/about/">关于</a></li>
+        
+          <li><a href="/cactus-theme/archives/">归档</a></li>
+        
+          <li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li>
+        
+      </ul>
+    </div>
+
+    
+    
+      <div id="toc-footer" style="display: none">
+        <ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#TL-DR%EF%BC%88%E6%A0%B8%E5%BF%83%E9%80%9F%E8%A7%88%EF%BC%89"><span class="toc-number">1.</span> <span class="toc-text">TL;DR（核心速览）</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%BC%A9%E5%86%99%E8%AF%B4%E6%98%8E"><span class="toc-number">2.</span> <span class="toc-text">缩写说明</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81%E6%B5%8B%E8%AF%95%E7%9B%AE%E6%A0%87"><span class="toc-number">3.</span> <span class="toc-text">一、测试目标</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E8%A6%81%E8%AF%81%E6%98%8E%E7%9A%84%E4%B8%89%E4%BB%B6%E4%BA%8B"><span class="toc-number">3.1.</span> <span class="toc-text">1. 要证明的三件事</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E8%A6%81%E5%AD%A6%E4%B9%A0%E7%9A%84%E5%9B%9B%E9%A1%B9%E8%83%BD%E5%8A%9B"><span class="toc-number">3.2.</span> <span class="toc-text">2. 要学习的四项能力</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81%E6%8B%93%E6%89%91%E4%B8%8E%E7%AB%AF%E7%82%B9"><span class="toc-number">4.</span> <span class="toc-text">二、拓扑与端点</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E6%AD%A3%E7%A1%AE%E7%9A%84%E6%95%B0%E6%8D%AE%E8%B7%AF%E5%BE%84"><span class="toc-number">4.1.</span> <span class="toc-text">1. 正确的数据路径</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E4%B8%8D%E6%88%90%E7%AB%8B%E7%9A%84%E8%B7%AF%E5%BE%84"><span class="toc-number">4.2.</span> <span class="toc-text">2. 不成立的路径</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E7%AB%AF%E7%82%B9%E6%90%AD%E5%BB%BA%E7%9A%84%E4%B8%89%E7%A7%8D%E6%96%B9%E6%A1%88"><span class="toc-number">4.3.</span> <span class="toc-text">3. 端点搭建的三种方案</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-%E5%9C%B0%E5%9D%80%E8%A7%84%E5%88%92"><span class="toc-number">4.4.</span> <span class="toc-text">4. 地址规划</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81%E6%B5%8B%E8%AF%95%E5%89%8D%E5%87%86%E5%A4%87"><span class="toc-number">5.</span> <span class="toc-text">三、测试前准备</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81%E4%B8%89%E8%BD%AE%E6%B5%8B%E8%AF%95%E6%B5%81%E7%A8%8B"><span class="toc-number">6.</span> <span class="toc-text">四、三轮测试流程</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E7%AC%AC%E4%B8%80%E8%BD%AE%EF%BC%9A%E4%B8%A4%E7%A7%8D%E5%8A%A0%E9%80%9F%E5%85%A8%E9%83%A8%E5%85%B3%E9%97%AD"><span class="toc-number">6.1.</span> <span class="toc-text">1. 第一轮：两种加速全部关闭</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E7%AC%AC%E4%BA%8C%E8%BD%AE%EF%BC%9A%E4%BB%85%E5%BC%80%E5%90%AF%E8%BD%AF%E4%BB%B6%E5%BF%AB%E9%80%9F%E8%B7%AF%E5%BE%84"><span class="toc-number">6.2.</span> <span class="toc-text">2. 第二轮：仅开启软件快速路径</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E7%AC%AC%E4%B8%89%E8%BD%AE%EF%BC%9A%E5%8F%A0%E5%8A%A0%E7%A1%AC%E4%BB%B6%E5%8D%B8%E8%BD%BD"><span class="toc-number">6.3.</span> <span class="toc-text">3. 第三轮：叠加硬件卸载</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81%E8%AE%B0%E5%BD%95%E8%A1%A8"><span class="toc-number">7.</span> <span class="toc-text">五、记录表</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AD%E3%80%81%E5%88%A4%E8%AF%BB%E6%A0%87%E5%87%86"><span class="toc-number">8.</span> <span class="toc-text">六、判读标准</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%83%E3%80%81%E5%B8%B8%E8%A7%81%E5%BC%82%E5%B8%B8%E4%B8%8E%E5%A4%84%E7%90%86%E9%A1%BA%E5%BA%8F"><span class="toc-number">9.</span> <span class="toc-text">七、常见异常与处理顺序</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AB%E3%80%81%E6%9D%A1%E4%BB%B6%E5%85%B7%E5%A4%87%E5%90%8E%E7%9A%84%E6%89%A7%E8%A1%8C%E6%B8%85%E5%8D%95"><span class="toc-number">10.</span> <span class="toc-text">八、条件具备后的执行清单</span></a></li></ol>
+      </div>
+    
+
+    <div id="share-footer" style="display: none">
+      <ul>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.facebook.com/sharer.php?u=http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/"><i class="fab fa-facebook fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://twitter.com/share?url=http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/&text=MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）"><i class="fab fa-twitter fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.linkedin.com/shareArticle?url=http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/&title=MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）"><i class="fab fa-linkedin fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://pinterest.com/pin/create/bookmarklet/?url=http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/&is_video=false&description=MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）"><i class="fab fa-pinterest fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" href="mailto:?subject=MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）&body=Check out this article: http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/"><i class="fa-solid fa-envelope fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://getpocket.com/save?url=http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/&title=MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）"><i class="fab fa-get-pocket fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://reddit.com/submit?url=http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/&title=MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）"><i class="fab fa-reddit fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.stumbleupon.com/submit?url=http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/&title=MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）"><i class="fab fa-stumbleupon fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://digg.com/submit?url=http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/&title=MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）"><i class="fab fa-digg fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.tumblr.com/share/link?url=http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/&name=MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）&description=&lt;h2 id=&#34;TL-DR（核心速览）&#34;&gt;&lt;a href=&#34;#TL-DR（核心速览）&#34; class=&#34;headerlink&#34; title=&#34;TL;DR（核心速览）&#34;&gt;&lt;/a&gt;TL;DR（核心速览）&lt;/h2&gt;&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;状态&lt;/strong&gt;：本文是执行清单，尚未实测，数据表保持空白。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;目的&lt;/strong&gt;：用同一套拓扑与命令，对比三种转发模式的吞吐与 CPU 软中断占用，作为阶段一的验收材料。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;前提&lt;/strong&gt;：必须在开发板两侧各接一个可运行 iperf3 的端点，流量要穿过 WAN 与 LAN 两个口。&lt;/li&gt;
+&lt;/ul&gt;"><i class="fab fa-tumblr fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://news.ycombinator.com/submitlink?u=http://example.com/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/&t=MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）"><i class="fab fa-hacker-news fa-lg" aria-hidden="true"></i></a></li>
+</ul>
+
+    </div>
+
+    <div id="actions-footer">
+        <a id="menu" class="icon" href="#" onclick="$('#nav-footer').toggle();return false;"><i class="fa-solid fa-bars fa-lg" aria-hidden="true"></i> 菜单</a>
+        
+          <a id="toc" class="icon" href="#" onclick="$('#toc-footer').toggle();return false;"><i class="fa-solid fa-list fa-lg" aria-hidden="true"></i> 目录</a>
+        
+        <a id="share" class="icon" href="#" onclick="$('#share-footer').toggle();return false;"><i class="fa-solid fa-share-alt fa-lg" aria-hidden="true"></i> 分享</a>
+        <a id="top" style="display:none" class="icon" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up fa-lg" aria-hidden="true"></i> 返回顶部</a>
+    </div>
+
+  </div>
+</div>
+
+        
+        <footer id="footer">
+  <div class="footer-left">
+    Copyright &copy;
+    
+    
+    2016-2026
+    yjrqz777
+  </div>
+  <div class="footer-right">
+    <nav>
+      <ul>
+        <!--
+       --><li><a href="/cactus-theme/">首页</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/about/">关于</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/archives/">归档</a></li><!--
+     --><!--
+       --><li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li><!--
+     -->
+      </ul>
+    </nav>
+  </div>
+</footer>
+
+    </div>
+    <!-- styles -->
+
+
+
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" onload="this.onload=null;this.rel='stylesheet'"/>
+
+
+    <!-- jquery -->
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous"></script>
+
+
+
+
+<!-- clipboard -->
+
+  
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/clipboard.js/2.0.7/clipboard.min.js" crossorigin="anonymous"></script>
+  
+  <script type="text/javascript">
+  $(function() {
+    // copy-btn HTML
+    var btn = "<span class=\"btn-copy tooltipped tooltipped-sw\" aria-label=\"复制到粘贴板！\">";
+    btn += '<i class="fa-regular fa-clone"></i>';
+    btn += '</span>';
+    // mount it!
+    $(".highlight table").before(btn);
+    var clip = new ClipboardJS('.btn-copy', {
+      text: function(trigger) {
+        return Array.from(trigger.nextElementSibling.querySelectorAll('.code')).reduce((str,it)=>str+it.innerText+'\n','')
+      }
+    });
+    clip.on('success', function(e) {
+      e.trigger.setAttribute('aria-label', "复制成功！");
+      e.clearSelection();
+    })
+  })
+  </script>
+
+
+<script src="/cactus-theme/js/main.js"></script>
+
+<!-- search -->
+
+<!-- Baidu Analytics -->
+
+<!-- Cloudflare Analytics -->
+
+<!-- Disqus Comments -->
+
+<!-- utterances Comments -->
+
+
+<!-- hexo injector body_end start --><script type="text/javascript">
+  (function () {
+    var nodes = document.querySelectorAll('pre.mermaid');
+    if (!nodes.length || window.__hexoMermaidLoaded) return;
+
+    window.__hexoMermaidLoaded = true;
+
+    function renderMermaid () {
+      if (!window.mermaid) return;
+
+      window.mermaid.initialize({"startOnLoad":false,"theme":"default"});
+
+      if (typeof window.mermaid.run === 'function') {
+        window.mermaid.run({ nodes: Array.prototype.slice.call(nodes) });
+      } else if (typeof window.mermaid.init === 'function') {
+        window.mermaid.init(undefined, nodes);
+      }
+    }
+
+    if (window.mermaid) {
+      renderMermaid();
+      return;
+    }
+
+    var script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/mermaid@9.4.3/dist/mermaid.min.js';
+    script.onload = renderMermaid;
+    document.head.appendChild(script);
+  })();
+</script><!-- hexo injector body_end end --></body>
+</html>
