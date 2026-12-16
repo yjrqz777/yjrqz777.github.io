@@ -1,0 +1,608 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>Cortex-M0+ OTA 跳转详解与双分区配置 | YJRQZ777</title><meta name="author" content="yjrqz777"><meta name="copyright" content="yjrqz777"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#ffffff"><meta name="description" content="以 STM32G071RB 为例，说明 Bootloader 与 App 的链接地址配置、MSP 切换、复位入口跳转、VTOR 向量表切换及首次中断验证。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Cortex-M0+ OTA 跳转详解与双分区配置">
+<meta property="og:url" content="http://example.com/2026/12/16/knowledge/embedded/cortex-m0plus-ota-bootloader/index.html">
+<meta property="og:site_name" content="YJRQZ777">
+<meta property="og:description" content="以 STM32G071RB 为例，说明 Bootloader 与 App 的链接地址配置、MSP 切换、复位入口跳转、VTOR 向量表切换及首次中断验证。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://avatars.githubusercontent.com/u/76079782?v=4">
+<meta property="article:published_time" content="2026-12-16T02:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-16T13:24:23.117Z">
+<meta property="article:author" content="yjrqz777">
+<meta property="article:tag" content="STM32">
+<meta property="article:tag" content="Bootloader">
+<meta property="article:tag" content="Cortex-M0+">
+<meta property="article:tag" content="OTA">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://avatars.githubusercontent.com/u/76079782?v=4"><link rel="shortcut icon" href="/img/star.ico"><link rel="canonical" href="http://example.com/2026/12/16/knowledge/embedded/cortex-m0plus-ota-bootloader/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fancyapps/ui/dist/fancybox/fancybox.min.css" media="print" onload="this.media='all'"><script>const GLOBAL_CONFIG = { 
+  root: '/',
+  algolia: undefined,
+  localSearch: undefined,
+  translate: undefined,
+  noticeOutdate: undefined,
+  highlight: {"plugin":"highlighjs","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false},
+  copy: {
+    success: '复制成功',
+    error: '复制错误',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    post: false
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'fancybox',
+  Snackbar: undefined,
+  source: {
+    justifiedGallery: {
+      js: 'https://cdn.jsdelivr.net/npm/flickr-justified-gallery/dist/fjGallery.min.js',
+      css: 'https://cdn.jsdelivr.net/npm/flickr-justified-gallery/dist/fjGallery.min.css'
+    }
+  },
+  isPhotoFigcaption: false,
+  islazyload: false,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  }
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: 'Cortex-M0+ OTA 跳转详解与双分区配置',
+  isPost: true,
+  isHome: false,
+  isHighlightShrink: false,
+  isToc: true,
+  postUpdate: '2026-12-16 21:24:23'
+}</script><noscript><style type="text/css">
+  #nav {
+    opacity: 1
+  }
+  .justified-gallery img {
+    opacity: 1
+  }
+
+  #recent-posts time,
+  #post-meta time {
+    display: inline !important
+  }
+</style></noscript><script>(win=>{
+    win.saveToLocal = {
+      set: function setWithExpiry(key, value, ttl) {
+        if (ttl === 0) return
+        const now = new Date()
+        const expiryDay = ttl * 86400000
+        const item = {
+          value: value,
+          expiry: now.getTime() + expiryDay,
+        }
+        localStorage.setItem(key, JSON.stringify(item))
+      },
+
+      get: function getWithExpiry(key) {
+        const itemStr = localStorage.getItem(key)
+
+        if (!itemStr) {
+          return undefined
+        }
+        const item = JSON.parse(itemStr)
+        const now = new Date()
+
+        if (now.getTime() > item.expiry) {
+          localStorage.removeItem(key)
+          return undefined
+        }
+        return item.value
+      }
+    }
+  
+    win.getScript = url => new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = url
+      script.async = true
+      script.onerror = reject
+      script.onload = script.onreadystatechange = function() {
+        const loadState = this.readyState
+        if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+        script.onload = script.onreadystatechange = null
+        resolve()
+      }
+      document.head.appendChild(script)
+    })
+  
+    win.getCSS = (url,id = false) => new Promise((resolve, reject) => {
+      const link = document.createElement('link')
+      link.rel = 'stylesheet'
+      link.href = url
+      if (id) link.id = id
+      link.onerror = reject
+      link.onload = link.onreadystatechange = function() {
+        const loadState = this.readyState
+        if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+        link.onload = link.onreadystatechange = null
+        resolve()
+      }
+      document.head.appendChild(link)
+    })
+  
+      win.activateDarkMode = function () {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      win.activateLightMode = function () {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff')
+        }
+      }
+      const t = saveToLocal.get('theme')
+    
+          if (t === 'dark') activateDarkMode()
+          else if (t === 'light') activateLightMode()
+        
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        if (asideStatus === 'hide') {
+          document.documentElement.classList.add('hide-aside')
+        } else {
+          document.documentElement.classList.remove('hide-aside')
+        }
+      }
+    
+    const detectApple = () => {
+      if(/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)){
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+    })(window)</script><link rel="stylesheet" href="/css/font.css"><link rel="stylesheet" href="/css/custom.css"><meta name="generator" content="Hexo 6.3.0"></head><body><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img is-center"><img src="https://avatars.githubusercontent.com/u/76079782?v=4" onerror="onerror=null;src='/img/friend_404.gif'" alt="avatar"/></div><div class="sidebar-site-data site-data is-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">58</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">132</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">8</div></a></div><hr/><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> About</span></a></div><div class="menus_item"><a class="site-page" href="/cactus-theme/"><i class="fa-fw fas fa-tags"></i><span> cactus主题</span></a></div><div class="menus_item"><a class="site-page" href="/picture/"><i class="fa-fw fas fa-folder-open"></i><span> 图库</span></a></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><i class="fa-fw fas fa-list"></i><span> 工具</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/ascii-generator/"><i class="fa-fw fa-solid fa-repeat"></i><span> Ascii</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://translator.yjrqz777.win"><i class="fa-fw fas fa-link"></i><span> Translator</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://cf.yjrqz777.win"><i class="fa-fw fas fa-link"></i><span> Cfimage</span></a></li><li><a class="site-page child" href="/findyakult/"><i class="fa-fw fas fa-link"></i><span> Findyakult</span></a></li></ul></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header"><nav id="nav"><span id="blog-info"><a href="/" title="YJRQZ777"><img class="site-icon" src="/img/tree.ico"/><span class="site-name">YJRQZ777</span></a></span><div id="menus"><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> About</span></a></div><div class="menus_item"><a class="site-page" href="/cactus-theme/"><i class="fa-fw fas fa-tags"></i><span> cactus主题</span></a></div><div class="menus_item"><a class="site-page" href="/picture/"><i class="fa-fw fas fa-folder-open"></i><span> 图库</span></a></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><i class="fa-fw fas fa-list"></i><span> 工具</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/ascii-generator/"><i class="fa-fw fa-solid fa-repeat"></i><span> Ascii</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://translator.yjrqz777.win"><i class="fa-fw fas fa-link"></i><span> Translator</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://cf.yjrqz777.win"><i class="fa-fw fas fa-link"></i><span> Cfimage</span></a></li><li><a class="site-page child" href="/findyakult/"><i class="fa-fw fas fa-link"></i><span> Findyakult</span></a></li></ul></div></div><div id="toggle-menu"><a class="site-page" href="javascript:void(0);"><i class="fas fa-bars fa-fw"></i></a></div></div></nav><div id="post-info"><h1 class="post-title">Cortex-M0+ OTA 跳转详解与双分区配置</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-16T02:00:00.000Z" title="发表于 2026-12-16 10:00:00">2026-12-16</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-16T13:24:23.117Z" title="更新于 2026-12-16 21:24:23">2026-12-16</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E5%B5%8C%E5%85%A5%E5%BC%8F%E5%BC%80%E5%8F%91/">嵌入式开发</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title="Cortex-M0+ OTA 跳转详解与双分区配置"><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">阅读量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="post-content" id="article-container"><p>在 Cortex-M0+ 上实现空中升级（Over-the-Air，OTA）时，应用程序（Application，以下简称 App）可能已经执行到 <code>main()</code>，第一次系统节拍（SysTick）中断却进入了引导程序（Bootloader，以下简称 Boot）的处理函数。</p>
+<p>Boot 通过分支指令进入 App 的复位入口，处理器响应中断时则另行查表。对于实现了向量表偏移寄存器（Vector Table Offset Register，VTOR）的 Cortex-M0+，<strong>分支指令决定接下来执行哪条指令，VTOR 决定下一次异常从哪张表读取入口。</strong> 两者需要分别设置。</p>
+<p>下文以 STM32G071RB 为例，说明两个工程的链接地址、初始栈顶与向量表基地址如何配合，并通过第一次 SysTick 中断验证跳转结果。</p>
+<span id="more"></span>
+
+<h2 id="1-双分区的存储布局"><a href="#1-双分区的存储布局" class="headerlink" title="1. 双分区的存储布局"></a>1. 双分区的存储布局</h2><h3 id="1-1-运行区与下载区的执行地址"><a href="#1-1-运行区与下载区的执行地址" class="headerlink" title="1.1 运行区与下载区的执行地址"></a>1.1 运行区与下载区的执行地址</h3><p>本例采用固定运行区 A 和下载区 B。芯片复位后先执行 Boot。App 将新固件写入 B，校验并保存安装请求后调用 <code>NVIC_SystemReset()</code> 返回 Boot。Boot 将有效镜像复制到 A，回读验证通过后才标记安装完成。正常启动和升级后的启动均从 A 进入 App。</p>
+<p>两个方向采用不同的交接方式。<strong>App 返回 Boot 走系统复位，Boot 进入 App 走软件分支。</strong> 前者要求安装请求能跨复位保存，后者需要显式处理原有的栈、中断和外设状态。下载区 B 只存放镜像，App 始终按 A 的地址链接。</p>
+<h3 id="1-2-Flash-页与分区边界"><a href="#1-2-Flash-页与分区边界" class="headerlink" title="1.2 Flash 页与分区边界"></a>1.2 Flash 页与分区边界</h3><p>以 STM32G071RB 为例，片内 Flash 容量为 128 KiB，擦除页大小为 2 KiB，静态随机存储器（Static Random Access Memory，SRAM）容量为 36 KiB。以下划分为教学示例，Boot 占用 8 页，升级记录占用 2 页，其余 54 页平均分给 A 和 B。</p>
+<table>
+<thead>
+<tr>
+<th>区域</th>
+<th>页号</th>
+<th>起始地址</th>
+<th>末地址（含）</th>
+<th align="right">容量</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Boot</td>
+<td>0–7</td>
+<td><code>0x08000000</code></td>
+<td><code>0x08003FFF</code></td>
+<td align="right">16 KiB</td>
+</tr>
+<tr>
+<td>运行区 A</td>
+<td>8–34</td>
+<td><code>0x08004000</code></td>
+<td><code>0x080117FF</code></td>
+<td align="right">54 KiB</td>
+</tr>
+<tr>
+<td>下载区 B</td>
+<td>35–61</td>
+<td><code>0x08011800</code></td>
+<td><code>0x0801EFFF</code></td>
+<td align="right">54 KiB</td>
+</tr>
+<tr>
+<td>状态页 0</td>
+<td>62</td>
+<td><code>0x0801F000</code></td>
+<td><code>0x0801F7FF</code></td>
+<td align="right">2 KiB</td>
+</tr>
+<tr>
+<td>状态页 1</td>
+<td>63</td>
+<td><code>0x0801F800</code></td>
+<td><code>0x0801FFFF</code></td>
+<td align="right">2 KiB</td>
+</tr>
+</tbody></table>
+<p>每个镜像区占 27 页，容量为 <code>27 × 2048 = 55296</code> 字节，即 <code>0xD800</code>。镜像从向量表开始，长度和版本等信息另存于状态页。Boot 与 App 应共用分区定义，避免链接脚本和跳转代码采用不同的基地址。</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;stdint.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;stdbool.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&quot;stm32g071xx.h&quot;</span></span></span><br><span class="line"></span><br><span class="line"><span class="meta">#<span class="keyword">if</span> !defined(__VTOR_PRESENT) || (__VTOR_PRESENT != 1U)</span></span><br><span class="line"><span class="meta">#<span class="keyword">error</span> <span class="string">&quot;This example requires VTOR&quot;</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">endif</span></span></span><br><span class="line"></span><br><span class="line"><span class="meta">#<span class="keyword">define</span> BOOT_BASE    0x08000000u</span></span><br><span class="line"><span class="meta">#<span class="keyword">define</span> APP_BASE     0x08004000u</span></span><br><span class="line"><span class="meta">#<span class="keyword">define</span> SLOT_BYTES   0xD800u</span></span><br><span class="line"><span class="meta">#<span class="keyword">define</span> STAGE_BASE   (APP_BASE + SLOT_BYTES)</span></span><br><span class="line"></span><br><span class="line"><span class="keyword">_Static_assert</span>((APP_BASE &amp; <span class="number">0x1FF</span>u) == <span class="number">0u</span>, <span class="string">&quot;STM32G0 template alignment&quot;</span>);</span><br><span class="line"><span class="keyword">_Static_assert</span>(STAGE_BASE + SLOT_BYTES == <span class="number">0x0801F000</span>u, <span class="string">&quot;slot boundary&quot;</span>);</span><br></pre></td></tr></table></figure>
+
+<h3 id="1-3-Keil-与-GNU-ld-的链接配置"><a href="#1-3-Keil-与-GNU-ld-的链接配置" class="headerlink" title="1.3 Keil 与 GNU ld 的链接配置"></a>1.3 Keil 与 GNU ld 的链接配置</h3><p>Boot 和 App 分别建立工程，各自保留启动文件和向量表。两张表直接存放在 Flash 中，运行时通过 <code>SCB-&gt;VTOR</code> 选择。两个工程都可使用从 <code>0x20000000</code> 开始的 SRAM，无需为向量表预留 RAM。若另有跨复位共享数据，应在两个链接脚本中单独划出保留区。</p>
+<p>使用 Keil MDK 默认生成的分散加载配置时，在 <code>Options for Target → Target</code> 中设置以下参数。若工程指定了自定义分散加载文件（scatter file），应直接修改该文件并核对链接结果。</p>
+<table>
+<thead>
+<tr>
+<th>工程</th>
+<th>IROM1 Start</th>
+<th>IROM1 Size</th>
+<th>IRAM1 Start</th>
+<th>IRAM1 Size</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Boot</td>
+<td><code>0x08000000</code></td>
+<td><code>0x4000</code></td>
+<td><code>0x20000000</code></td>
+<td><code>0x9000</code></td>
+</tr>
+<tr>
+<td>App</td>
+<td><code>0x08004000</code></td>
+<td><code>0xD800</code></td>
+<td><code>0x20000000</code></td>
+<td><code>0x9000</code></td>
+</tr>
+</tbody></table>
+<p>使用 GNU ld 时，App 链接脚本中的关键配置如下。将相应定义合并到芯片原有脚本，保留启动文件依赖的符号、初始化数组和其他段。</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><span class="line">MEMORY</span><br><span class="line">&#123;</span><br><span class="line">    FLASH (rx)  : ORIGIN = 0x08004000, LENGTH = 0xD800</span><br><span class="line">    RAM   (rwx) : ORIGIN = 0x20000000, LENGTH = 0x9000</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line">_estack = ORIGIN(RAM) + LENGTH(RAM);</span><br><span class="line"></span><br><span class="line">SECTIONS</span><br><span class="line">&#123;</span><br><span class="line">    .isr_vector ORIGIN(FLASH) :</span><br><span class="line">    &#123;</span><br><span class="line">        KEEP(*(.isr_vector))</span><br><span class="line">    &#125; &gt; FLASH</span><br><span class="line"></span><br><span class="line">    /* 原脚本中的 .text、.rodata、初始化数组等放在 FLASH */</span><br><span class="line">    /* .data 运行于 RAM，初值存放于 FLASH，.bss 位于 RAM */</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line">ASSERT(ADDR(.isr_vector) == ORIGIN(FLASH), &quot;wrong vector base&quot;)</span><br><span class="line">ASSERT(SIZEOF(.isr_vector) == 0xBC, &quot;check vector count&quot;)</span><br></pre></td></tr></table></figure>
+
+<p>ST 的 STM32G071xx GCC 启动文件包含 16 个内核向量槽和 31 个外部中断向量槽，最后一项是编号 30 的 <code>CEC_IRQHandler</code>。共 47 个字，占 <code>0xBC</code> 字节。上面的长度断言针对这份启动文件。移植时应按实际启动文件核对表长、保留项和填充字节。</p>
+<p>Boot 脚本将 <code>FLASH</code> 起始地址和长度改为 <code>0x08000000</code> 与 <code>0x4000</code>。链接完成后，在 Map 文件中检查各自的向量表首地址，并确认 <code>.data</code> 初值等所有需要烧录的内容均落在对应分区内。</p>
+<h3 id="1-4-链接结果与向量表核对"><a href="#1-4-链接结果与向量表核对" class="headerlink" title="1.4 链接结果与向量表核对"></a>1.4 链接结果与向量表核对</h3><p>使用 GNU 工具链可直接查看 App 的向量表。以下命令输出该段的地址和原始字节。</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">arm-none-eabi-objdump -s -j .isr_vector app.elf</span><br></pre></td></tr></table></figure>
+
+<p>若 <code>0x08004000</code> 处的前八个字节为 <code>00 90 00 20 29 45 00 08</code>，按小端格式解码后，前两个字分别为 <code>0x20009000</code> 和 <code>0x08004529</code>。同一份二进制镜像存放在 B 时，这八个字节保持不变，复位入口仍指向 A。若入口落在 B，应先检查 App 工程的链接地址。</p>
+<h3 id="1-5-链接地址与-VTOR-偏移"><a href="#1-5-链接地址与-VTOR-偏移" class="headerlink" title="1.5 链接地址与 VTOR 偏移"></a>1.5 链接地址与 VTOR 偏移</h3><p>Cortex-M0+ 的 VTOR 属于可选功能。STM32G071RB 的器件头文件定义了 <code>__VTOR_PRESENT = 1U</code>。本例按 ST 的 <code>system_stm32g0xx.c</code> 模板要求，将向量表基址与偏移量均按 <code>0x200</code> 字节对齐。其他型号应核对各自的器件头文件、启动文件和对齐要求。</p>
+<table>
+<thead>
+<tr>
+<th>工程</th>
+<th>向量表链接地址</th>
+<th>相对 Flash 基址的偏移</th>
+<th>运行时 <code>SCB-&gt;VTOR</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Boot</td>
+<td><code>0x08000000</code></td>
+<td><code>0x00000000</code></td>
+<td><code>0x08000000</code></td>
+</tr>
+<tr>
+<td>App</td>
+<td><code>0x08004000</code></td>
+<td><code>0x00004000</code></td>
+<td><code>0x08004000</code></td>
+</tr>
+</tbody></table>
+<p>Keil 的 IROM1 或 GNU ld 的 <code>ORIGIN</code> 决定向量表存放的位置。处理器运行时只有一个当前 VTOR，程序需要将所用向量表的<strong>完整基地址</strong>写入它。表中的 <code>0x4000</code> 只表示相对 Flash 起点的偏移量。若直接写 <code>SCB-&gt;VTOR</code>，应使用 <code>APP_BASE</code>。</p>
+<p>芯片复位时，处理器先根据启动映射读取初始向量。本例配置为从主 Flash 启动，Boot 随后在自己的 <code>SystemInit()</code> 中显式选择 <code>BOOT_BASE</code>。修改 VTOR 只影响后续异常取址，不会自动装载新的栈顶或执行复位入口。</p>
+<h2 id="2-Boot-向-App-转移控制权"><a href="#2-Boot-向-App-转移控制权" class="headerlink" title="2. Boot 向 App 转移控制权"></a>2. Boot 向 App 转移控制权</h2><h3 id="2-1-初始栈与复位入口"><a href="#2-1-初始栈与复位入口" class="headerlink" title="2.1 初始栈与复位入口"></a>2.1 初始栈与复位入口</h3><p>Cortex-M0+ 复位时，硬件从启动映射的向量表中装载主栈指针（Main Stack Pointer，MSP）和复位入口。Boot 通过分支指令进入 App 时，处理器不会重复硬件复位过程，因此需要软件显式读取这两个值。</p>
+<table>
+<thead>
+<tr>
+<th>App 向量表偏移</th>
+<th>示例值</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>+0x00</code></td>
+<td><code>0x20009000</code></td>
+<td>初始 MSP，指向向下增长的栈顶</td>
+</tr>
+<tr>
+<td><code>+0x04</code></td>
+<td><code>0x08004529</code></td>
+<td><code>Reset_Handler</code>，最低位为 Thumb 状态标志</td>
+</tr>
+<tr>
+<td><code>+0x08</code></td>
+<td>由链接器生成</td>
+<td>不可屏蔽中断（NMI）入口</td>
+</tr>
+<tr>
+<td><code>+0x0C</code></td>
+<td>由链接器生成</td>
+<td>HardFault 入口</td>
+</tr>
+<tr>
+<td><code>+0x3C</code></td>
+<td>由链接器生成</td>
+<td>SysTick 入口</td>
+</tr>
+<tr>
+<td><code>+0x40</code></td>
+<td>由链接器生成</td>
+<td>第 0 号外部中断入口</td>
+</tr>
+</tbody></table>
+<p>示例中的 SRAM 最后一个字节位于 <code>0x20008FFF</code>。栈向低地址增长，第一次压栈前允许 MSP 等于 <code>0x20009000</code>。复位向量 <code>0x08004529</code> 对应的实际指令地址为 <code>0x08004528</code>，检查范围时清除最低位，执行 <code>BX</code> 时保留原值。</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">#<span class="keyword">define</span> VECTOR_WORDS  47u</span></span><br><span class="line"><span class="meta">#<span class="keyword">define</span> VECTOR_BYTES  (VECTOR_WORDS * 4u)</span></span><br><span class="line"><span class="meta">#<span class="keyword">define</span> RAM_START     0x20000000u</span></span><br><span class="line"><span class="meta">#<span class="keyword">define</span> RAM_TOP       0x20009000u</span></span><br><span class="line"></span><br><span class="line"><span class="type">static</span> <span class="type">bool</span> <span class="title function_">vectors_ok</span><span class="params">(<span class="type">uint32_t</span> sp, <span class="type">uint32_t</span> entry, <span class="type">uint32_t</span> size)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="keyword">if</span> (size &lt; VECTOR_BYTES + <span class="number">2u</span> || size &gt; SLOT_BYTES)</span><br><span class="line">        <span class="keyword">return</span> <span class="literal">false</span>;</span><br><span class="line">    <span class="keyword">if</span> (sp &lt;= RAM_START || sp &gt; RAM_TOP || (sp &amp; <span class="number">7u</span>) != <span class="number">0u</span>)</span><br><span class="line">        <span class="keyword">return</span> <span class="literal">false</span>;</span><br><span class="line">    <span class="keyword">if</span> ((entry &amp; <span class="number">1u</span>) == <span class="number">0u</span>)</span><br><span class="line">        <span class="keyword">return</span> <span class="literal">false</span>;</span><br><span class="line"></span><br><span class="line">    <span class="type">uint32_t</span> pc = entry &amp; ~<span class="number">1u</span>;</span><br><span class="line">    <span class="keyword">return</span> pc &gt;= APP_BASE + VECTOR_BYTES &amp;&amp; pc &lt;= APP_BASE + size - <span class="number">2u</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>该检查假定复位代码紧随向量表或位于其后的 Flash 中。若链接脚本固定了栈顶，还可以直接比较 <code>sp == RAM_TOP</code>。向量检查只能排除明显非法的入口，完整镜像的校验须在此之前完成。</p>
+<h3 id="2-2-中断与外设的退出顺序"><a href="#2-2-中断与外设的退出顺序" class="headerlink" title="2.2 中断与外设的退出顺序"></a>2.2 中断与外设的退出顺序</h3><p>Boot 应从特权线程模式执行最后的跳转，当前使用 MSP。中断服务函数中只记录请求，待异常返回后由主循环执行跳转。直接从中断处理函数分支到 App 会保留处理器的异常执行状态，普通的 <code>BX</code> 跳转无法代替异常返回。</p>
+<p>退出过程需要同时处理外设事件源、嵌套向量中断控制器（Nested Vectored Interrupt Controller，NVIC）和内核系统异常。</p>
+<ol>
+<li>完成依赖中断的收尾工作，例如等待最后一帧串口数据真正发送完毕。此阶段仍可使用原有超时机制。</li>
+<li>使用 <code>__disable_irq()</code> 设置中断屏蔽寄存器 <code>PRIMASK</code>，阻止可配置优先级的异常进入。NMI 和 HardFault 仍可发生。</li>
+<li>关闭外设中断请求与直接存储器访问（Direct Memory Access，DMA）请求，等待正在进行的传输结束，再按外设手册清除事件标志。此阶段只能使用有界轮询或独立计时源。</li>
+<li>停止 SysTick，清除外部中断使能和挂起位，再清除 SysTick 与 PendSV 的挂起状态。同步 Boot 与 App 对时钟、引脚和看门狗的约定。</li>
+<li>将 <code>APP_BASE</code> 写入 <code>SCB-&gt;VTOR</code>，执行数据同步屏障（Data Synchronization Barrier，DSB）和指令同步屏障（Instruction Synchronization Barrier，ISB）。最后在同一段内联汇编中切换 MSP 并跳转。</li>
+</ol>
+<p>只清除 NVIC 的挂起位时，仍在请求中断的外设可能立即将其重新置位。SysTick 属于内核异常，不能通过外部中断接口 <code>NVIC_DisableIRQ(SysTick_IRQn)</code> 关闭。</p>
+<h3 id="2-3-C-函数与内联汇编实现"><a href="#2-3-C-函数与内联汇编实现" class="headerlink" title="2.3 C 函数与内联汇编实现"></a>2.3 C 函数与内联汇编实现</h3><p>以下片段使用 Arm 的 Cortex 微控制器软件接口标准（Cortex Microcontroller Software Interface Standard，CMSIS）提供的寄存器定义和内核函数。<code>board_finish_io()</code>、<code>board_quiesce()</code> 和 <code>recover()</code> 由板级代码实现。示例采用 C11 与 GNU 风格的扩展内联汇编，适用于支持该语法的 Arm GCC 或 Clang 工具链。切栈与分支直接放在 C 函数末尾。</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">extern</span> <span class="type">bool</span> <span class="title function_">board_finish_io</span><span class="params">(<span class="type">void</span>)</span>;</span><br><span class="line"><span class="keyword">extern</span> <span class="type">bool</span> <span class="title function_">board_quiesce</span><span class="params">(<span class="type">void</span>)</span>;</span><br><span class="line"><span class="keyword">extern</span> <span class="keyword">_Noreturn</span> <span class="type">void</span> <span class="title function_">recover</span><span class="params">(<span class="type">void</span>)</span>;</span><br><span class="line"></span><br><span class="line"><span class="keyword">_Noreturn</span> <span class="type">void</span> <span class="title function_">boot_enter_app</span><span class="params">(<span class="type">uint32_t</span> size)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="type">const</span> <span class="keyword">volatile</span> <span class="type">uint32_t</span> *v = (<span class="type">const</span> <span class="keyword">volatile</span> <span class="type">uint32_t</span> *)APP_BASE;</span><br><span class="line">    <span class="type">uint32_t</span> sp = v[<span class="number">0</span>];</span><br><span class="line">    <span class="type">uint32_t</span> entry = v[<span class="number">1</span>];</span><br><span class="line"></span><br><span class="line">    <span class="keyword">if</span> (__get_IPSR() != <span class="number">0u</span> || (__get_CONTROL() &amp; <span class="number">3u</span>) != <span class="number">0u</span>)</span><br><span class="line">        recover();</span><br><span class="line">    <span class="keyword">if</span> (!vectors_ok(sp, entry, size) || !board_finish_io())</span><br><span class="line">        recover();</span><br><span class="line"></span><br><span class="line">    __disable_irq();</span><br><span class="line"></span><br><span class="line">    <span class="comment">/* 关闭事件源和 DMA，清外设标志，按约定交接时钟。 */</span></span><br><span class="line">    <span class="keyword">if</span> (!board_quiesce())</span><br><span class="line">        NVIC_SystemReset();</span><br><span class="line"></span><br><span class="line">    SysTick-&gt;CTRL = <span class="number">0u</span>;</span><br><span class="line">    SysTick-&gt;LOAD = <span class="number">0u</span>;</span><br><span class="line">    SysTick-&gt;VAL  = <span class="number">0u</span>;</span><br><span class="line"></span><br><span class="line">    <span class="comment">/* STM32G071 的外部中断号为 0 至 30。 */</span></span><br><span class="line">    NVIC-&gt;ICER[<span class="number">0</span>] = <span class="number">0x7FFFFFFF</span>u;</span><br><span class="line">    NVIC-&gt;ICPR[<span class="number">0</span>] = <span class="number">0x7FFFFFFF</span>u;</span><br><span class="line">    SCB-&gt;ICSR = SCB_ICSR_PENDSTCLR_Msk | SCB_ICSR_PENDSVCLR_Msk;</span><br><span class="line"></span><br><span class="line">    __DSB();</span><br><span class="line">    SCB-&gt;VTOR = APP_BASE;</span><br><span class="line">    __DSB();</span><br><span class="line">    __ISB();</span><br><span class="line"></span><br><span class="line">    <span class="comment">/* 两个输入在切换 MSP 前均已放入寄存器。 */</span></span><br><span class="line">    __asm <span class="title function_">volatile</span> <span class="params">(</span></span><br><span class="line"><span class="params">        <span class="string">&quot;msr msp, %0\n\t&quot;</span></span></span><br><span class="line"><span class="params">        <span class="string">&quot;bx  %1&quot;</span></span></span><br><span class="line"><span class="params">        :</span></span><br><span class="line"><span class="params">        : <span class="string">&quot;r&quot;</span> (sp), <span class="string">&quot;r&quot;</span> (entry)</span></span><br><span class="line"><span class="params">        : <span class="string">&quot;memory&quot;</span></span></span><br><span class="line"><span class="params">    )</span>;</span><br><span class="line">    __builtin_unreachable();</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p><code>IPSR</code> 为中断程序状态寄存器，值为零表示线程模式。<code>CONTROL</code> 的低两位在本例中均为零，代表特权线程使用 MSP。若系统使用进程栈指针（Process Stack Pointer，PSP），仅改写 MSP 无法改变线程正在使用的栈。</p>
+<p>写入 VTOR 后，Boot 仍在原栈上执行，异常入口已切换至 App。此时 <code>PRIMASK</code> 无法屏蔽 NMI 和 HardFault，应尽量缩短这段时间，并保证早期异常处理程序不依赖尚未初始化的 App 全局变量。若板级退出失败后选择复位，还应限制重试次数，避免反复复位。</p>
+<h3 id="2-4-set-MSP-与内联汇编的区别"><a href="#2-4-set-MSP-与内联汇编的区别" class="headerlink" title="2.4 __set_MSP() 与内联汇编的区别"></a>2.4 <code>__set_MSP()</code> 与内联汇编的区别</h3><p><strong>两种写法对 MSP 的写入效果相同，区别在于切栈之后如何取得复位入口并跳转。</strong> CMSIS 的 <code>__set_MSP(sp)</code> 通过 <code>MSR</code> 指令写入主栈指针，对应第 2.3 节内联汇编中的第一条指令。第二条指令 <code>bx %1</code> 才负责转移程序执行位置。</p>
+<p>以同一份 App 向量表为例，<code>sp = v[0]</code> 读取初始栈顶 <code>0x20009000</code>，<code>entry = v[1]</code> 读取复位向量 <code>0x08004529</code>。读取时处理器仍使用 Boot 的栈，MSP 的值尚未改变。下列 C 代码仅用于对照，假定中断清理和 VTOR 切换已经完成。</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">typedef</span> <span class="title function_">void</span> <span class="params">(*AppEntry)</span><span class="params">(<span class="type">void</span>)</span>;</span><br><span class="line">AppEntry app = (AppEntry)(<span class="type">uintptr_t</span>)entry;</span><br><span class="line"></span><br><span class="line">__set_MSP(sp);    <span class="comment">/* 写入 App 的初始栈顶 */</span></span><br><span class="line">app();            <span class="comment">/* 通过函数指针进入 Reset_Handler */</span></span><br></pre></td></tr></table></figure>
+
+<table>
+<thead>
+<tr>
+<th>比较项</th>
+<th><code>__set_MSP(sp)</code> 后调用 <code>app()</code></th>
+<th>第 2.3 节的内联汇编</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>写入主栈指针</td>
+<td>CMSIS 接口写入 <code>sp</code></td>
+<td><code>msr msp, %0</code> 写入相同的值</td>
+</tr>
+<tr>
+<td>准备复位入口</td>
+<td>编译器决定何时将函数指针装入寄存器</td>
+<td>两个输入均在执行汇编块前装入寄存器</td>
+</tr>
+<tr>
+<td>切栈后的下一条指令</td>
+<td>由编译器生成，可能包含从栈中读取入口的操作</td>
+<td>紧接着执行 <code>bx %1</code></td>
+</tr>
+<tr>
+<td>返回地址</td>
+<td>若生成 <code>BLX</code>，返回地址写入链接寄存器 LR，指令本身不压栈</td>
+<td><code>BX</code> 不更新 LR，适合无需返回的复位入口</td>
+</tr>
+</tbody></table>
+<p>如果编译器已将 <code>app</code> 保存在寄存器中，且切栈后直接使用该寄存器跳转，第一种写法也可以正常工作。但两行 C 代码相邻并不能保证生成的写栈指针指令与分支指令相邻。第 2.3 节把这两步放在同一个汇编块中，明确限定了执行顺序，**无需在汇编块前再调用 <code>__set_MSP()</code>**。</p>
+<p>两种写法都不会自动更新 VTOR、关闭 SysTick 或清除挂起中断。第 2.3 节在切栈前单独完成这些操作。</p>
+<h4 id="内联汇编的操作数与约束"><a href="#内联汇编的操作数与约束" class="headerlink" title="内联汇编的操作数与约束"></a>内联汇编的操作数与约束</h4><table>
+<thead>
+<tr>
+<th>内联汇编写法</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>&quot;r&quot; (sp)</code></td>
+<td>将初始栈顶放入通用寄存器，由第一个输入占位符 <code>%0</code> 引用</td>
+</tr>
+<tr>
+<td><code>&quot;r&quot; (entry)</code></td>
+<td>将复位向量放入通用寄存器，由第二个输入占位符 <code>%1</code> 引用</td>
+</tr>
+<tr>
+<td><code>msr msp, %0</code></td>
+<td>更新主栈指针，当前线程开始使用 App 的栈</td>
+</tr>
+<tr>
+<td><code>bx %1</code></td>
+<td>使用保留 Thumb 标志位的入口地址，转至 App 的 <code>Reset_Handler</code></td>
+</tr>
+<tr>
+<td><code>&quot;memory&quot;</code></td>
+<td>告知编译器该代码块可能读写内存，形成编译器层面的读写屏障</td>
+</tr>
+<tr>
+<td><code>__builtin_unreachable()</code></td>
+<td>告知编译器正常控制流不会返回到该位置</td>
+</tr>
+</tbody></table>
+<p>第一个冒号后留空，表示没有输出操作数。因此输入从 <code>%0</code> 开始编号，编号只表示操作数的顺序，具体寄存器由编译器分配。<code>volatile</code> 用于保留这段有副作用的汇编。两条指令写在同一个模板中，编译器便不会在切栈与分支之间插入读取局部变量的指令。前面的 <code>__DSB()</code> 和 <code>__ISB()</code> 仍用于处理器同步。</p>
+<p><code>__builtin_unreachable()</code> 不会执行跳转，也不负责异常恢复。它依赖前面的无条件分支以及 App 复位入口永不返回的约定。</p>
+<h3 id="2-5-切换主栈后的访问检查"><a href="#2-5-切换主栈后的访问检查" class="headerlink" title="2.5 切换主栈后的访问检查"></a>2.5 切换主栈后的访问检查</h3><p>假设编译器在切栈前将函数指针 <code>app</code> 存入 <code>SP + 8</code>，切栈后又以相同偏移量读取。此时两次访问使用的实际地址如下。</p>
+<table>
+<thead>
+<tr>
+<th>时刻</th>
+<th>当前栈指针</th>
+<th>相同偏移量对应的地址</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>保存入口地址时</td>
+<td><code>0x20008F00</code></td>
+<td><code>0x20008F08</code></td>
+</tr>
+<tr>
+<td>切栈后重新读取时</td>
+<td><code>0x20009000</code></td>
+<td><code>0x20009008</code></td>
+</tr>
+</tbody></table>
+<p>第二个地址已超出本例的 SRAM 范围。若新地址仍位于有效 RAM 内，读到的内容则取决于该位置的数据。第 2.3 节将两个输入都约束在寄存器中，切栈后便可直接使用已准备好的入口地址。</p>
+<p>核对发布版本时，检查写入 MSP 的指令之后是否紧接着执行入口分支，以及分支使用的寄存器是否保存了 <code>v[1]</code>。寄存器编号随编译结果变化。</p>
+<h3 id="2-6-软件分支与系统复位的状态差异"><a href="#2-6-软件分支与系统复位的状态差异" class="headerlink" title="2.6 软件分支与系统复位的状态差异"></a>2.6 软件分支与系统复位的状态差异</h3><p>若 App 也通过软件分支返回 Boot，两个方向都要处理栈和中断的交接。下表假定从使用 MSP 的特权线程发起跳转。</p>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>直接改变的状态</th>
+<th>仍需单独处理的状态</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>写入 <code>SCB-&gt;VTOR</code></td>
+<td>后续异常使用的向量表</td>
+<td>当前 MSP、执行位置、已挂起的中断</td>
+</tr>
+<tr>
+<td>执行 <code>msr msp, %0</code></td>
+<td>当前主栈指针</td>
+<td>VTOR、旧栈上的局部变量、外设状态</td>
+</tr>
+<tr>
+<td>执行 <code>bx %1</code></td>
+<td>程序执行位置</td>
+<td>中断屏蔽、SysTick、外设和时钟配置</td>
+</tr>
+</tbody></table>
+<p>例如，App 的 SysTick 仍在计数且允许中断时，若在写入 Boot 的 VTOR 之后、Boot 完成初始化之前响应 SysTick，处理器将执行 Boot 的节拍处理函数。此时该函数依赖的变量和外设可能尚未初始化。即使两个工程最终写入的 VTOR 都正确，这段交接时间仍需保护。</p>
+<p>本例通过系统复位从 App 返回 Boot。若设备采用双向软件分支，返回 Boot 时同样应先完成外设和中断清理，再选择 Boot 向量表并切换栈。目标程序负责在自身初始化条件满足后恢复中断。</p>
+<h2 id="3-App-接管处理器与中断系统"><a href="#3-App-接管处理器与中断系统" class="headerlink" title="3. App 接管处理器与中断系统"></a>3. App 接管处理器与中断系统</h2><h3 id="3-1-从-Reset-Handler-到-main"><a href="#3-1-从-Reset-Handler-到-main" class="headerlink" title="3.1 从 Reset_Handler 到 main"></a>3.1 从 Reset_Handler 到 main</h3><p>进入 App 时，MSP 和程序计数器已经切换，<code>PRIMASK</code> 仍为 1，外设与时钟也可能保留 Boot 产生的配置。直接从 Boot 调用 App 的 <code>main()</code> 会跳过启动文件承担的初始化工作。</p>
+<p>App 应从自己的 <code>Reset_Handler</code> 开始执行，完成系统初始化、将 <code>.data</code> 初值从 Flash 复制到 SRAM、清零 <code>.bss</code>，并按工具链要求执行 C&#x2F;C++ 运行库初始化，最后进入 <code>main()</code>。不同启动文件中 <code>SystemInit()</code> 与数据段初始化的先后顺序可能不同，早期代码不得依赖尚未初始化的全局变量。</p>
+<p>启动文件中的 <code>SystemInit()</code> 值得单独检查。即使 Boot 在跳转前已经写入正确的 VTOR，App 也可能在进入 <code>main()</code> 之前再次改写该寄存器。</p>
+<h3 id="3-2-SystemInit-中的向量表配置"><a href="#3-2-SystemInit-中的向量表配置" class="headerlink" title="3.2 SystemInit 中的向量表配置"></a>3.2 SystemInit 中的向量表配置</h3><p>在 ST 的 STM32G0 系统文件模板中，<code>USER_VECT_TAB_ADDRESS</code> 控制 <code>SystemInit()</code> 是否更新 VTOR。使用 Flash 向量表时，保持 <code>VECT_TAB_SRAM</code> 未定义，在 Boot 和 App 各自的系统文件中分别设置偏移。以下为配置关系示例，使用原模板时应修改已有宏定义，避免重复定义。</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">/* 两个工程均使用 Flash 向量表。 */</span></span><br><span class="line"><span class="meta">#<span class="keyword">define</span> USER_VECT_TAB_ADDRESS</span></span><br><span class="line"><span class="meta">#<span class="keyword">define</span> VECT_TAB_BASE_ADDRESS FLASH_BASE</span></span><br><span class="line"></span><br><span class="line"><span class="meta">#<span class="keyword">if</span> defined(BUILD_BOOT)</span></span><br><span class="line"><span class="meta">#<span class="keyword">define</span> VECT_TAB_OFFSET 0x00000000U</span></span><br><span class="line"><span class="meta">#<span class="keyword">elif</span> defined(BUILD_APP)</span></span><br><span class="line"><span class="meta">#<span class="keyword">define</span> VECT_TAB_OFFSET 0x00004000U</span></span><br><span class="line"><span class="meta">#<span class="keyword">else</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">error</span> <span class="string">&quot;Select BUILD_BOOT or BUILD_APP&quot;</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">endif</span></span></span><br></pre></td></tr></table></figure>
+
+<p><code>BUILD_BOOT</code> 和 <code>BUILD_APP</code> 是本例自定义的编译选项，两个工程各启用一个。若分别维护两个系统文件，直接在各自的 Flash 配置分支填写对应偏移即可。模板在 <code>SystemInit()</code> 中按下式更新寄存器。</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">SCB-&gt;VTOR = VECT_TAB_BASE_ADDRESS | VECT_TAB_OFFSET;</span><br></pre></td></tr></table></figure>
+
+<p>在本例地址布局下，App 的结果为 <code>0x08000000 | 0x00004000 = 0x08004000</code>。若未启用该模板选项，且启动代码中没有其他写入，App 会继承 Boot 交接时设置的 VTOR。<strong>最容易遗漏的是启用了该选项，却把 App 偏移保留为零。</strong> 此时 App 可以进入 <code>main()</code>，随后的中断却又使用 Boot 的向量表。</p>
+<p>可在 <code>Reset_Handler</code> 入口、<code>SystemInit()</code> 返回后各读取一次 <code>SCB-&gt;VTOR</code>。若前一次为 <code>0x08004000</code>，后一次变为 <code>0x08000000</code>，就能将问题定位到 App 的早期初始化代码。</p>
+<h3 id="3-3-中断恢复与时基初始化"><a href="#3-3-中断恢复与时基初始化" class="headerlink" title="3.3 中断恢复与时基初始化"></a>3.3 中断恢复与时基初始化</h3><p>Boot 中执行的 <code>__disable_irq()</code> 不会因为跳入 App 自动失效。如果一直保持 <code>PRIMASK = 1</code>，即使已经配置 SysTick，节拍中断也无法执行，依赖节拍的延时和超时判断就可能永久等待。</p>
+<p>以下代码使用 STM32 硬件抽象层（Hardware Abstraction Layer，HAL）。前提是 Boot 已关闭外部中断、停止 SysTick、清除相应挂起位，且 App 启动代码没有提前使能中断。此时可先核对 VTOR，再解除全局屏蔽，由 App 逐项启用外设中断。</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">int</span> <span class="title function_">main</span><span class="params">(<span class="type">void</span>)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="comment">/* 本例从 Boot 进入，PRIMASK 仍为 1。 */</span></span><br><span class="line">    <span class="keyword">if</span> (SCB-&gt;VTOR != APP_BASE) &#123;</span><br><span class="line">        Error_Handler();   <span class="comment">/* 启动错误处理不得依赖 SysTick */</span></span><br><span class="line">        <span class="keyword">for</span> (;;) &#123; &#125;</span><br><span class="line">    &#125;</span><br><span class="line">    __DSB();</span><br><span class="line">    __ISB();</span><br><span class="line"></span><br><span class="line">    <span class="comment">/* 此时 SysTick 已停止，外部 IRQ 仍全部禁用。 */</span></span><br><span class="line">    __enable_irq();</span><br><span class="line">    <span class="keyword">if</span> (HAL_Init() != HAL_OK)</span><br><span class="line">        Error_Handler();</span><br><span class="line"></span><br><span class="line">    SystemClock_Config();</span><br><span class="line">    Board_Peripherals_Init();</span><br><span class="line">    App_Run();</span><br><span class="line"></span><br><span class="line">    <span class="keyword">for</span> (;;) &#123; &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p><code>HAL_Init()</code> 通常建立默认时基，后续系统时钟改变时应确认时基已同步更新。若移植的库在初始化期间使用基于节拍的超时判断，必须先保证相应中断能够运行。外设初始化应先建立缓冲区和驱动状态，再配置中断优先级、清除旧事件并使能对应中断。</p>
+<p>若看门狗在跳转前已经运行，App 的启动耗时也计入当前超时周期。需要核对从 Boot 最后一次刷新看门狗到 App 第一次有效刷新的间隔。对于窗口看门狗，还应满足允许刷新的最早时刻。</p>
+<h3 id="3-4-第一次-SysTick-中断的地址验证"><a href="#3-4-第一次-SysTick-中断的地址验证" class="headerlink" title="3.4 第一次 SysTick 中断的地址验证"></a>3.4 第一次 SysTick 中断的地址验证</h3><p>SysTick 的异常号为 15，每个向量占 4 字节，表内偏移为 <code>15 × 4 = 0x3C</code>。处理器从 <code>VTOR + 0x3C</code> 处读取中断入口。调试时应区分向量槽的地址和该槽中存储的处理函数地址。</p>
+<table>
+<thead>
+<tr>
+<th>当前执行阶段</th>
+<th>VTOR</th>
+<th>SysTick 向量槽地址</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Boot 初始化完成</td>
+<td><code>0x08000000</code></td>
+<td><code>0x0800003C</code></td>
+</tr>
+<tr>
+<td>Boot 切换至 App 向量表之后</td>
+<td><code>0x08004000</code></td>
+<td><code>0x0800403C</code></td>
+</tr>
+<tr>
+<td>App 完成 <code>SystemInit()</code> 之后</td>
+<td><code>0x08004000</code></td>
+<td><code>0x0800403C</code></td>
+</tr>
+</tbody></table>
+<p>例如，若 <code>0x0800403C</code> 处的 32 位数据为 <code>0x080051A1</code>，则实际处理函数入口为 <code>0x080051A0</code>。在 Map 文件中核对该地址所属的函数，再在 App 的 <code>SysTick_Handler</code> 入口设置断点。若入口正确但节拍未递增，应继续检查 <code>PRIMASK</code>、SysTick 的使能位、中断位、重装值以及处理函数是否更新了时基。</p>
+<h2 id="4-跳转过程的断点验证"><a href="#4-跳转过程的断点验证" class="headerlink" title="4. 跳转过程的断点验证"></a>4. 跳转过程的断点验证</h2><p>使用发布配置生成的固件，从芯片复位开始运行。直接由调试器启动 App 会跳过 Boot 的清理与切栈过程。以下断点与前文的示例地址对应。</p>
+<table>
+<thead>
+<tr>
+<th>断点位置</th>
+<th>检查内容</th>
+<th>预期结果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>内联汇编的第一条指令执行前</td>
+<td>两个输入寄存器、<code>PRIMASK</code></td>
+<td>初始栈顶为 <code>0x20009000</code>，复位向量为 <code>0x08004529</code>，<code>PRIMASK</code> 为 1</td>
+</tr>
+<tr>
+<td>单步执行写 MSP 的指令后</td>
+<td>MSP 与分支目标寄存器</td>
+<td>MSP 为 <code>0x20009000</code>，分支目标仍为 <code>0x08004529</code></td>
+</tr>
+<tr>
+<td>App 的 <code>Reset_Handler</code> 第一条指令</td>
+<td>程序计数器与中断屏蔽状态</td>
+<td>执行地址为 <code>0x08004528</code>，<code>PRIMASK</code> 仍为 1</td>
+</tr>
+<tr>
+<td><code>SystemInit()</code> 返回后</td>
+<td><code>SCB-&gt;VTOR</code></td>
+<td>保持为 <code>0x08004000</code></td>
+</tr>
+<tr>
+<td><code>__enable_irq()</code> 执行前</td>
+<td><code>PRIMASK</code>、SysTick 和外部中断使能</td>
+<td>全局屏蔽仍有效，旧中断源已关闭</td>
+</tr>
+<tr>
+<td>App 的 <code>SysTick_Handler</code></td>
+<td>处理函数归属与节拍计数</td>
+<td>命中 App 的处理函数，节拍计数正常递增</td>
+</tr>
+</tbody></table>
+<p>若程序未进入 <code>Reset_Handler</code>，先核对初始栈顶、入口最低位和分支指令。若程序已进入 <code>main()</code>，第一次中断却落入 Boot，应对照跳转前后与 <code>SystemInit()</code> 返回时的 VTOR 值。若中断始终没有到来，再检查中断屏蔽与时基配置。</p>
+<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><ol>
+<li>Arm，<a target="_blank" rel="noopener" href="https://documentation-service.arm.com/static/5f04abc8dbdee951c1cdc9f7">Cortex-M0+ Devices Generic User Guide</a>，异常模型、分支指令及 VTOR。</li>
+<li>STMicroelectronics，<a target="_blank" rel="noopener" href="https://www.st.com/resource/en/datasheet/stm32g071rb.pdf">STM32G071RB 数据手册</a>与 <a target="_blank" rel="noopener" href="https://www.st.com/resource/en/reference_manual/rm0444-stm32g0x1-advanced-armbased-32bit-mcus-stmicroelectronics.pdf">RM0444 参考手册</a>，存储器容量与 Flash 页组织。</li>
+<li>STMicroelectronics，<a target="_blank" rel="noopener" href="https://www.st.com/resource/en/programming_manual/pm0223-stm32-cortexm0-mcus-programming-manual-stmicroelectronics.pdf">PM0223 Cortex-M0+ 编程手册</a>，向量表、PRIMASK 与系统异常。</li>
+<li>STMicroelectronics，<a target="_blank" rel="noopener" href="https://github.com/STMicroelectronics/cmsis-device-g0/blob/master/Include/stm32g071xx.h">STM32G071xx 器件头文件</a>、<a target="_blank" rel="noopener" href="https://github.com/STMicroelectronics/cmsis-device-g0/blob/master/Source/Templates/gcc/startup_stm32g071xx.s">GCC 启动文件</a>与 <a target="_blank" rel="noopener" href="https://github.com/STMicroelectronics/cmsis-device-g0/blob/master/Source/Templates/system_stm32g0xx.c">SystemInit 模板</a>。</li>
+<li>GNU Binutils，<a target="_blank" rel="noopener" href="https://sourceware.org/binutils/docs/ld/MEMORY.html">GNU ld 的 MEMORY 命令</a>，链接地址与存储区域长度。</li>
+<li>GCC，<a target="_blank" rel="noopener" href="https://gcc.gnu.org/onlinedocs/gcc/Extended-Asm.html">扩展内联汇编</a>与 <a target="_blank" rel="noopener" href="https://gcc.gnu.org/onlinedocs/gcc/Other-Builtins.html"><code>__builtin_unreachable</code></a>，输入约束、内存屏障和不返回的控制流。</li>
+<li>Arm，<a target="_blank" rel="noopener" href="https://arm-software.github.io/CMSIS_6/latest/Core/group__Core__Register__gr.html">CMSIS-Core 内核寄存器访问</a>，<code>__set_MSP()</code> 的作用与主栈指针的使用条件。</li>
+</ol>
+</article><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/STM32/">STM32</a><a class="post-meta__tags" href="/tags/Bootloader/">Bootloader</a><a class="post-meta__tags" href="/tags/Cortex-M0/">Cortex-M0+</a><a class="post-meta__tags" href="/tags/OTA/">OTA</a></div><div class="post_share"></div></div><nav class="pagination-post" id="pagination"><div class="next-post pull-full"><a href="/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-hlk-display-plugin-architecture/" title="MT7621 OpenWrt 外设接入——HLK-7621A 显示插件架构与 LuCI 配置"><img class="cover" src="/img/linux.jpg" onerror="onerror=null;src='/img/404.jpg'" alt="cover of next post"><div class="pagination-info"><div class="label">下一篇</div><div class="next_info">MT7621 OpenWrt 外设接入——HLK-7621A 显示插件架构与 LuCI 配置</div></div></a></div></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><div><a href="/2026/05/24/stm32-hal-vscode-header-issue/" title="解决 STM32 HAL 库使用 VSCode 打开识别不到头文件及 uint8_t 等问题"><img class="cover" src="/img/vscode.png" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-05-24</div><div class="title">解决 STM32 HAL 库使用 VSCode 打开识别不到头文件及 uint8_t 等问题</div></div></a></div><div><a href="/2026/06/10/stm32_ram_flash_compare_hexo_blog/" title="STM32 外部存储器：RAM 与 Flash 对比详解"><img class="cover" src="/img/blog_img/nor_nand.png" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-06-10</div><div class="title">STM32 外部存储器：RAM 与 Flash 对比详解</div></div></a></div><div><a href="/2026/09/19/mt7621-minimal-linux/01-embedded-linux-architecture/" title="嵌入式 Linux 整体架构"><img class="cover" src="/img/linux.jpg" alt="cover"><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-09-19</div><div class="title">嵌入式 Linux 整体架构</div></div></a></div></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info"><div class="is-center"><div class="avatar-img"><img src="https://avatars.githubusercontent.com/u/76079782?v=4" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info__name">yjrqz777</div><div class="author-info__description">杂学家</div></div><div class="card-info-data site-data is-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">58</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">132</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">8</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/yjrqz777"><i class="fab fa-github"></i><span>Find me</span></a><div class="card-info-social-icons is-center"><a class="social-icon" href="https://github.com/yjrqz777" target="_blank" title="Github"><i class="fab fa-github" style="color: #24292e;"></i></a><a class="social-icon" href="mailto:yjrqz77@gmail.com" target="_blank" title="Email"><i class="fas fa-envelope" style="color: #4a7dbe;"></i></a></div></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">什么也没......</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#1-%E5%8F%8C%E5%88%86%E5%8C%BA%E7%9A%84%E5%AD%98%E5%82%A8%E5%B8%83%E5%B1%80"><span class="toc-number">1.</span> <span class="toc-text">1. 双分区的存储布局</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-1-%E8%BF%90%E8%A1%8C%E5%8C%BA%E4%B8%8E%E4%B8%8B%E8%BD%BD%E5%8C%BA%E7%9A%84%E6%89%A7%E8%A1%8C%E5%9C%B0%E5%9D%80"><span class="toc-number">1.1.</span> <span class="toc-text">1.1 运行区与下载区的执行地址</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#1-2-Flash-%E9%A1%B5%E4%B8%8E%E5%88%86%E5%8C%BA%E8%BE%B9%E7%95%8C"><span class="toc-number">1.2.</span> <span class="toc-text">1.2 Flash 页与分区边界</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#1-3-Keil-%E4%B8%8E-GNU-ld-%E7%9A%84%E9%93%BE%E6%8E%A5%E9%85%8D%E7%BD%AE"><span class="toc-number">1.3.</span> <span class="toc-text">1.3 Keil 与 GNU ld 的链接配置</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#1-4-%E9%93%BE%E6%8E%A5%E7%BB%93%E6%9E%9C%E4%B8%8E%E5%90%91%E9%87%8F%E8%A1%A8%E6%A0%B8%E5%AF%B9"><span class="toc-number">1.4.</span> <span class="toc-text">1.4 链接结果与向量表核对</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#1-5-%E9%93%BE%E6%8E%A5%E5%9C%B0%E5%9D%80%E4%B8%8E-VTOR-%E5%81%8F%E7%A7%BB"><span class="toc-number">1.5.</span> <span class="toc-text">1.5 链接地址与 VTOR 偏移</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#2-Boot-%E5%90%91-App-%E8%BD%AC%E7%A7%BB%E6%8E%A7%E5%88%B6%E6%9D%83"><span class="toc-number">2.</span> <span class="toc-text">2. Boot 向 App 转移控制权</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#2-1-%E5%88%9D%E5%A7%8B%E6%A0%88%E4%B8%8E%E5%A4%8D%E4%BD%8D%E5%85%A5%E5%8F%A3"><span class="toc-number">2.1.</span> <span class="toc-text">2.1 初始栈与复位入口</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-2-%E4%B8%AD%E6%96%AD%E4%B8%8E%E5%A4%96%E8%AE%BE%E7%9A%84%E9%80%80%E5%87%BA%E9%A1%BA%E5%BA%8F"><span class="toc-number">2.2.</span> <span class="toc-text">2.2 中断与外设的退出顺序</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-3-C-%E5%87%BD%E6%95%B0%E4%B8%8E%E5%86%85%E8%81%94%E6%B1%87%E7%BC%96%E5%AE%9E%E7%8E%B0"><span class="toc-number">2.3.</span> <span class="toc-text">2.3 C 函数与内联汇编实现</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-4-set-MSP-%E4%B8%8E%E5%86%85%E8%81%94%E6%B1%87%E7%BC%96%E7%9A%84%E5%8C%BA%E5%88%AB"><span class="toc-number">2.4.</span> <span class="toc-text">2.4 __set_MSP() 与内联汇编的区别</span></a><ol class="toc-child"><li class="toc-item toc-level-4"><a class="toc-link" href="#%E5%86%85%E8%81%94%E6%B1%87%E7%BC%96%E7%9A%84%E6%93%8D%E4%BD%9C%E6%95%B0%E4%B8%8E%E7%BA%A6%E6%9D%9F"><span class="toc-number">2.4.1.</span> <span class="toc-text">内联汇编的操作数与约束</span></a></li></ol></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-5-%E5%88%87%E6%8D%A2%E4%B8%BB%E6%A0%88%E5%90%8E%E7%9A%84%E8%AE%BF%E9%97%AE%E6%A3%80%E6%9F%A5"><span class="toc-number">2.5.</span> <span class="toc-text">2.5 切换主栈后的访问检查</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-6-%E8%BD%AF%E4%BB%B6%E5%88%86%E6%94%AF%E4%B8%8E%E7%B3%BB%E7%BB%9F%E5%A4%8D%E4%BD%8D%E7%9A%84%E7%8A%B6%E6%80%81%E5%B7%AE%E5%BC%82"><span class="toc-number">2.6.</span> <span class="toc-text">2.6 软件分支与系统复位的状态差异</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#3-App-%E6%8E%A5%E7%AE%A1%E5%A4%84%E7%90%86%E5%99%A8%E4%B8%8E%E4%B8%AD%E6%96%AD%E7%B3%BB%E7%BB%9F"><span class="toc-number">3.</span> <span class="toc-text">3. App 接管处理器与中断系统</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#3-1-%E4%BB%8E-Reset-Handler-%E5%88%B0-main"><span class="toc-number">3.1.</span> <span class="toc-text">3.1 从 Reset_Handler 到 main</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-2-SystemInit-%E4%B8%AD%E7%9A%84%E5%90%91%E9%87%8F%E8%A1%A8%E9%85%8D%E7%BD%AE"><span class="toc-number">3.2.</span> <span class="toc-text">3.2 SystemInit 中的向量表配置</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-3-%E4%B8%AD%E6%96%AD%E6%81%A2%E5%A4%8D%E4%B8%8E%E6%97%B6%E5%9F%BA%E5%88%9D%E5%A7%8B%E5%8C%96"><span class="toc-number">3.3.</span> <span class="toc-text">3.3 中断恢复与时基初始化</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-4-%E7%AC%AC%E4%B8%80%E6%AC%A1-SysTick-%E4%B8%AD%E6%96%AD%E7%9A%84%E5%9C%B0%E5%9D%80%E9%AA%8C%E8%AF%81"><span class="toc-number">3.4.</span> <span class="toc-text">3.4 第一次 SysTick 中断的地址验证</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#4-%E8%B7%B3%E8%BD%AC%E8%BF%87%E7%A8%8B%E7%9A%84%E6%96%AD%E7%82%B9%E9%AA%8C%E8%AF%81"><span class="toc-number">4.</span> <span class="toc-text">4. 跳转过程的断点验证</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99"><span class="toc-number">5.</span> <span class="toc-text">参考资料</span></a></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/12/16/knowledge/embedded/cortex-m0plus-ota-bootloader/" title="Cortex-M0+ OTA 跳转详解与双分区配置">Cortex-M0+ OTA 跳转详解与双分区配置</a><time datetime="2026-12-16T02:00:00.000Z" title="发表于 2026-12-16 10:00:00">2026-12-16</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-hlk-display-plugin-architecture/" title="MT7621 OpenWrt 外设接入——HLK-7621A 显示插件架构与 LuCI 配置"><img src="/img/linux.jpg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="MT7621 OpenWrt 外设接入——HLK-7621A 显示插件架构与 LuCI 配置"/></a><div class="content"><a class="title" href="/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-hlk-display-plugin-architecture/" title="MT7621 OpenWrt 外设接入——HLK-7621A 显示插件架构与 LuCI 配置">MT7621 OpenWrt 外设接入——HLK-7621A 显示插件架构与 LuCI 配置</a><time datetime="2026-12-13T15:05:06.000Z" title="发表于 2026-12-13 23:05:06">2026-12-13</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/" title="MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）"><img src="/img/linux.jpg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）"/></a><div class="content"><a class="title" href="/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-throughput-test-plan/" title="MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）">MT7621 OpenWrt 学习笔记（四）：千兆转发压测方案（待实测）</a><time datetime="2026-12-13T06:55:00.000Z" title="发表于 2026-12-13 14:55:00">2026-12-13</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-ioctl-and-gpio/" title="MT7621 OpenWrt 外设接入——基于 ioctl 的 GPIO 控制"><img src="/img/linux.jpg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="MT7621 OpenWrt 外设接入——基于 ioctl 的 GPIO 控制"/></a><div class="content"><a class="title" href="/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-ioctl-and-gpio/" title="MT7621 OpenWrt 外设接入——基于 ioctl 的 GPIO 控制">MT7621 OpenWrt 外设接入——基于 ioctl 的 GPIO 控制</a><time datetime="2026-12-13T06:24:00.000Z" title="发表于 2026-12-13 14:24:00">2026-12-13</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/09/hlk_7621_kit/learning/mt7621-openwrt-flow-offload/" title="MT7621 OpenWrt 学习笔记（三）：转发加速与 flow offload 原理"><img src="/img/linux.jpg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="MT7621 OpenWrt 学习笔记（三）：转发加速与 flow offload 原理"/></a><div class="content"><a class="title" href="/2026/12/09/hlk_7621_kit/learning/mt7621-openwrt-flow-offload/" title="MT7621 OpenWrt 学习笔记（三）：转发加速与 flow offload 原理">MT7621 OpenWrt 学习笔记（三）：转发加速与 flow offload 原理</a><time datetime="2026-12-09T14:32:00.000Z" title="发表于 2026-12-09 22:32:00">2026-12-09</time></div></div></div></div></div></div></main><footer id="footer"><div id="footer-wrap"><div class="copyright">&copy;2023 - 2026 By yjrqz777</div><div class="framework-info"><span>框架 </span><a target="_blank" rel="noopener" href="https://hexo.io">Hexo</a><span class="footer-separator">|</span><span>主题 </span><a target="_blank" rel="noopener" href="https://github.com/jerryc127/hexo-theme-butterfly">Butterfly</a></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="浅色和深色模式转换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside_config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js"></script><script src="/js/main.js"></script><script src="https://cdn.jsdelivr.net/npm/@fancyapps/ui/dist/fancybox/fancybox.umd.min.js"></script><div class="js-pjax"><script>(() => {
+  const $mermaidWrap = document.querySelectorAll('#article-container .mermaid-wrap')
+  if ($mermaidWrap.length) {
+    window.runMermaid = () => {
+      window.loadMermaid = true
+      const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default'
+
+      Array.from($mermaidWrap).forEach((item, index) => {
+        const mermaidSrc = item.firstElementChild
+        const mermaidThemeConfig = '%%{init:{ \'theme\':\'' + theme + '\'}}%%\n'
+        const mermaidID = 'mermaid-' + index
+        const mermaidDefinition = mermaidThemeConfig + mermaidSrc.textContent
+        mermaid.mermaidAPI.render(mermaidID, mermaidDefinition, (svgCode) => {
+          mermaidSrc.insertAdjacentHTML('afterend', svgCode)
+        })
+      })
+    }
+
+    const loadMermaid = () => {
+      window.loadMermaid ? runMermaid() : getScript('https://cdn.jsdelivr.net/npm/mermaid@9.4.3/dist/mermaid.min.js').then(runMermaid)
+    }
+
+    window.pjax ? loadMermaid() : document.addEventListener('DOMContentLoaded', loadMermaid)
+  }
+})()</script></div><script id="click-heart" src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/dist/click-heart.min.js" async="async" mobile="true"></script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aplayer/dist/APlayer.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/aplayer/dist/APlayer.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/metingjs/dist/Meting.min.js"></script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script></div><!-- hexo injector body_end start --><script type="text/javascript">
+  (function () {
+    var nodes = document.querySelectorAll('pre.mermaid');
+    if (!nodes.length || window.__hexoMermaidLoaded) return;
+
+    window.__hexoMermaidLoaded = true;
+
+    function renderMermaid () {
+      if (!window.mermaid) return;
+
+      window.mermaid.initialize({"startOnLoad":false,"theme":"default"});
+
+      if (typeof window.mermaid.run === 'function') {
+        window.mermaid.run({ nodes: Array.prototype.slice.call(nodes) });
+      } else if (typeof window.mermaid.init === 'function') {
+        window.mermaid.init(undefined, nodes);
+      }
+    }
+
+    if (window.mermaid) {
+      renderMermaid();
+      return;
+    }
+
+    var script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/mermaid@9.4.3/dist/mermaid.min.js';
+    script.onload = renderMermaid;
+    document.head.appendChild(script);
+  })();
+</script><!-- hexo injector body_end end --></body></html>
