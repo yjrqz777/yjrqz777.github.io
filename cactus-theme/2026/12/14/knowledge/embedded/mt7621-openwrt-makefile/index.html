@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang=zh>
+<head>
+    <!-- so meta -->
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="HandheldFriendly" content="True">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <meta name="description" content="总结 GNU Make 的基本模型、变量与函数、模式规则、自动变量、头文件依赖生成和调试方法，并说明阅读真实项目 Makefile 的常见结构。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="GNU Make 学习总结——从依赖规则到增量编译">
+<meta property="og:url" content="http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/index.html">
+<meta property="og:site_name" content="YJRQZ777">
+<meta property="og:description" content="总结 GNU Make 的基本模型、变量与函数、模式规则、自动变量、头文件依赖生成和调试方法，并说明阅读真实项目 Makefile 的常见结构。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-14T13:19:10.000Z">
+<meta property="article:modified_time" content="2026-12-27T07:52:47.597Z">
+<meta property="article:author" content="yjrqz777">
+<meta property="article:tag" content="Makefile">
+<meta property="article:tag" content="GNU Make">
+<meta property="article:tag" content="编译">
+<meta property="article:tag" content="增量编译">
+<meta name="twitter:card" content="summary">
+    
+    
+      
+        
+          <link rel="shortcut icon" href="/cactus-theme/img/star.ico">
+        
+      
+      
+        
+          <link rel="icon" type="image/png" href="/cactus-theme/img/star.ico" sizes="192x192">
+        
+      
+      
+        
+          <link rel="apple-touch-icon" sizes="180x180" href="/cactus-theme/img/star.ico">
+        
+      
+    
+    <!-- title -->
+    <title>GNU Make 学习总结——从依赖规则到增量编译</title>
+    <!-- async scripts -->
+    <!-- Google Analytics -->
+
+
+    <!-- Umami Analytics -->
+
+
+    <!-- styles -->
+    
+<link rel="stylesheet" href="/cactus-theme/css/style.css">
+
+    <!-- persian styles -->
+    
+    <!-- rss -->
+    
+    
+	<!-- mathjax -->
+	
+<meta name="generator" content="Hexo 6.3.0"></head>
+
+<body class="max-width mx-auto px3 ltr">
+    
+      <div id="header-post">
+  <a id="menu-icon" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="menu-icon-tablet" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="top-icon-tablet" href="#" aria-label="顶部" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');" style="display:none;"><i class="fa-solid fa-chevron-up fa-lg"></i></a>
+  <span id="menu">
+    <span id="nav">
+      <ul>
+        <!--
+       --><li><a href="/cactus-theme/">首页</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/about/">关于</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/archives/">归档</a></li><!--
+     --><!--
+       --><li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li><!--
+     -->
+      </ul>
+    </span>
+    <br/>
+    <span id="actions">
+      <ul>
+        
+        <li><a class="icon" aria-label="上一篇" href="/cactus-theme/2026/12/16/knowledge/embedded/cortex-m0plus-ota-bootloader/"><i class="fa-solid fa-chevron-left" aria-hidden="true" onmouseover="$('#i-prev').toggle();" onmouseout="$('#i-prev').toggle();"></i></a></li>
+        
+        
+        <li><a class="icon" aria-label="下一篇" href="/cactus-theme/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-hlk-display-plugin-architecture/"><i class="fa-solid fa-chevron-right" aria-hidden="true" onmouseover="$('#i-next').toggle();" onmouseout="$('#i-next').toggle();"></i></a></li>
+        
+        <li><a class="icon" aria-label="返回顶部" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up" aria-hidden="true" onmouseover="$('#i-top').toggle();" onmouseout="$('#i-top').toggle();"></i></a></li>
+        <li><a class="icon" aria-label="分享文章" href="#"><i class="fa-solid fa-share-alt" aria-hidden="true" onmouseover="$('#i-share').toggle();" onmouseout="$('#i-share').toggle();" onclick="$('#share').toggle();return false;"></i></a></li>
+      </ul>
+      <span id="i-prev" class="info" style="display:none;">上一篇</span>
+      <span id="i-next" class="info" style="display:none;">下一篇</span>
+      <span id="i-top" class="info" style="display:none;">返回顶部</span>
+      <span id="i-share" class="info" style="display:none;">分享文章</span>
+    </span>
+    <br/>
+    <div id="share" style="display: none">
+      <ul>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.facebook.com/sharer.php?u=http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/"><i class="fab fa-facebook " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://twitter.com/share?url=http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/&text=GNU Make 学习总结——从依赖规则到增量编译"><i class="fab fa-twitter " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.linkedin.com/shareArticle?url=http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/&title=GNU Make 学习总结——从依赖规则到增量编译"><i class="fab fa-linkedin " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://pinterest.com/pin/create/bookmarklet/?url=http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/&is_video=false&description=GNU Make 学习总结——从依赖规则到增量编译"><i class="fab fa-pinterest " aria-hidden="true"></i></a></li>
+  <li><a class="icon" href="mailto:?subject=GNU Make 学习总结——从依赖规则到增量编译&body=Check out this article: http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/"><i class="fa-solid fa-envelope " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://getpocket.com/save?url=http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/&title=GNU Make 学习总结——从依赖规则到增量编译"><i class="fab fa-get-pocket " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://reddit.com/submit?url=http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/&title=GNU Make 学习总结——从依赖规则到增量编译"><i class="fab fa-reddit " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.stumbleupon.com/submit?url=http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/&title=GNU Make 学习总结——从依赖规则到增量编译"><i class="fab fa-stumbleupon " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://digg.com/submit?url=http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/&title=GNU Make 学习总结——从依赖规则到增量编译"><i class="fab fa-digg " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.tumblr.com/share/link?url=http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/&name=GNU Make 学习总结——从依赖规则到增量编译&description=&lt;h2 id=&#34;TL-DR（核心速览）&#34;&gt;&lt;a href=&#34;#TL-DR（核心速览）&#34; class=&#34;headerlink&#34; title=&#34;TL;DR（核心速览）&#34;&gt;&lt;/a&gt;TL;DR（核心速览）&lt;/h2&gt;&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;依赖驱动&lt;/strong&gt;　Make 读取 Makefile，从默认目标出发建立依赖树，只对过期的目标执行命令。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;规则与模式&lt;/strong&gt;　目标、依赖和命令组成规则；模式规则配合自动变量把一类源文件映射成目标文件。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;变量与函数&lt;/strong&gt;　&lt;code&gt;:=&lt;/code&gt;、&lt;code&gt;=&lt;/code&gt;、&lt;code&gt;+=&lt;/code&gt; 控制展开时机，&lt;code&gt;wildcard&lt;/code&gt;、&lt;code&gt;foreach&lt;/code&gt;、&lt;code&gt;patsubst&lt;/code&gt;、&lt;code&gt;filter-out&lt;/code&gt; 等函数通常用来生成文件清单。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;增量编译&lt;/strong&gt;　&lt;code&gt;-MMD -MP&lt;/code&gt; 在编译时生成 &lt;code&gt;.d&lt;/code&gt; 依赖文件，&lt;code&gt;-include&lt;/code&gt; 把它们读回 Make，头文件变化才能触发重编。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;调试验证&lt;/strong&gt;　&lt;code&gt;make -n&lt;/code&gt;、&lt;code&gt;-B&lt;/code&gt;、&lt;code&gt;-W&lt;/code&gt;、&lt;code&gt;$(info)&lt;/code&gt;、&lt;code&gt;$(origin)&lt;/code&gt; 可以查看规则、变量来源和重建范围。&lt;/li&gt;
+&lt;/ul&gt;"><i class="fab fa-tumblr " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://news.ycombinator.com/submitlink?u=http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/&t=GNU Make 学习总结——从依赖规则到增量编译"><i class="fab fa-hacker-news " aria-hidden="true"></i></a></li>
+</ul>
+
+    </div>
+    
+    
+      <div id="toc">
+        <ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#TL-DR%EF%BC%88%E6%A0%B8%E5%BF%83%E9%80%9F%E8%A7%88%EF%BC%89"><span class="toc-number">1.</span> <span class="toc-text">TL;DR（核心速览）</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%BC%A9%E5%86%99%E8%AF%B4%E6%98%8E"><span class="toc-number">2.</span> <span class="toc-text">缩写说明</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81Make-%E7%9A%84%E5%B7%A5%E4%BD%9C%E6%A8%A1%E5%9E%8B"><span class="toc-number">3.</span> <span class="toc-text">一、Make 的工作模型</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E4%BB%8E%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E5%88%B0%E5%88%86%E6%AD%A5%E7%BC%96%E8%AF%91"><span class="toc-number">3.1.</span> <span class="toc-text">1. 从一条命令到分步编译</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E4%BC%AA%E7%9B%AE%E6%A0%87"><span class="toc-number">3.2.</span> <span class="toc-text">2. 伪目标</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81%E5%8F%98%E9%87%8F%E4%B8%8E%E5%87%BD%E6%95%B0"><span class="toc-number">4.</span> <span class="toc-text">二、变量与函数</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E8%B5%8B%E5%80%BC%E6%96%B9%E5%BC%8F%E4%B8%8E%E5%B1%95%E5%BC%80%E6%97%B6%E6%9C%BA"><span class="toc-number">4.1.</span> <span class="toc-text">1. 赋值方式与展开时机</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E5%B8%B8%E7%94%A8%E6%96%87%E6%9C%AC%E5%87%BD%E6%95%B0"><span class="toc-number">4.2.</span> <span class="toc-text">2. 常用文本函数</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81%E6%A8%A1%E5%BC%8F%E8%A7%84%E5%88%99%E4%B8%8E%E8%87%AA%E5%8A%A8%E5%8F%98%E9%87%8F"><span class="toc-number">5.</span> <span class="toc-text">三、模式规则与自动变量</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E4%BB%8E%E6%BA%90%E6%96%87%E4%BB%B6%E6%B8%85%E5%8D%95%E6%8E%A8%E5%AF%BC%E7%9B%AE%E6%A0%87%E5%90%8D%E7%A7%B0"><span class="toc-number">5.1.</span> <span class="toc-text">1. 从源文件清单推导目标名称</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E6%A8%A1%E5%BC%8F%E8%A7%84%E5%88%99"><span class="toc-number">5.2.</span> <span class="toc-text">2. 模式规则</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-VPATH-%E4%B8%8E%E7%9B%AE%E5%BD%95%E6%90%9C%E7%B4%A2"><span class="toc-number">5.3.</span> <span class="toc-text">3. VPATH 与目录搜索</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81%E4%BE%9D%E8%B5%96%E8%B7%9F%E8%B8%AA%E4%B8%8E%E5%A2%9E%E9%87%8F%E7%BC%96%E8%AF%91"><span class="toc-number">6.</span> <span class="toc-text">四、依赖跟踪与增量编译</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E7%BC%96%E8%AF%91%E5%99%A8%E7%94%9F%E6%88%90%E4%BE%9D%E8%B5%96%E6%96%87%E4%BB%B6"><span class="toc-number">6.1.</span> <span class="toc-text">1. 编译器生成依赖文件</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E8%AF%BB%E5%8F%96%E4%BE%9D%E8%B5%96%E6%96%87%E4%BB%B6"><span class="toc-number">6.2.</span> <span class="toc-text">2. 读取依赖文件</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81%E9%98%85%E8%AF%BB%E7%9C%9F%E5%AE%9E%E9%A1%B9%E7%9B%AE%E7%9A%84-Makefile"><span class="toc-number">7.</span> <span class="toc-text">五、阅读真实项目的 Makefile</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AD%E3%80%81%E8%B0%83%E8%AF%95%E4%B8%8E%E9%AA%8C%E8%AF%81"><span class="toc-number">8.</span> <span class="toc-text">六、调试与验证</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E9%A2%84%E8%A7%88%E4%B8%8E%E5%BC%BA%E5%88%B6%E9%87%8D%E5%BB%BA"><span class="toc-number">8.1.</span> <span class="toc-text">1. 预览与强制重建</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E6%89%93%E5%8D%B0%E4%B8%8E%E8%B0%83%E8%AF%95"><span class="toc-number">8.2.</span> <span class="toc-text">2. 打印与调试</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99"><span class="toc-number">9.</span> <span class="toc-text">参考资料</span></a></li></ol>
+      </div>
+    
+  </span>
+</div>
+
+    
+    <div class="content index py4 ">
+        
+        <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+  <header>
+    
+    <h1 class="posttitle p-name" itemprop="name headline">
+        GNU Make 学习总结——从依赖规则到增量编译
+    </h1>
+
+
+
+    <div class="meta">
+      <span class="author p-author h-card" itemprop="author" itemscope itemtype="http://schema.org/Person">
+        <span class="p-name" itemprop="name">yjrqz777</span>
+      </span>
+      
+    <div class="postdate">
+      
+        <time datetime="2026-12-14T13:19:10.000Z" class="dt-published" itemprop="datePublished">2026-12-14</time>
+        
+      
+    </div>
+
+
+      
+    <div class="article-category">
+        <i class="fa-solid fa-archive"></i>
+        <a class="category-link" href="/cactus-theme/categories/%E6%9E%84%E5%BB%BA%E5%B7%A5%E5%85%B7/">构建工具</a>
+    </div>
+
+
+      
+    <div class="article-tag">
+        <i class="fa-solid fa-tag"></i>
+        <a class="p-category" href="/cactus-theme/tags/GNU-Make/" rel="tag">GNU Make</a>, <a class="p-category" href="/cactus-theme/tags/Makefile/" rel="tag">Makefile</a>, <a class="p-category" href="/cactus-theme/tags/%E5%A2%9E%E9%87%8F%E7%BC%96%E8%AF%91/" rel="tag">增量编译</a>, <a class="p-category" href="/cactus-theme/tags/%E7%BC%96%E8%AF%91/" rel="tag">编译</a>
+    </div>
+
+
+    </div>
+  </header>
+  
+
+  <div class="content e-content" itemprop="articleBody">
+    <h2 id="TL-DR（核心速览）"><a href="#TL-DR（核心速览）" class="headerlink" title="TL;DR（核心速览）"></a>TL;DR（核心速览）</h2><ul>
+<li><strong>依赖驱动</strong>　Make 读取 Makefile，从默认目标出发建立依赖树，只对过期的目标执行命令。</li>
+<li><strong>规则与模式</strong>　目标、依赖和命令组成规则；模式规则配合自动变量把一类源文件映射成目标文件。</li>
+<li><strong>变量与函数</strong>　<code>:=</code>、<code>=</code>、<code>+=</code> 控制展开时机，<code>wildcard</code>、<code>foreach</code>、<code>patsubst</code>、<code>filter-out</code> 等函数通常用来生成文件清单。</li>
+<li><strong>增量编译</strong>　<code>-MMD -MP</code> 在编译时生成 <code>.d</code> 依赖文件，<code>-include</code> 把它们读回 Make，头文件变化才能触发重编。</li>
+<li><strong>调试验证</strong>　<code>make -n</code>、<code>-B</code>、<code>-W</code>、<code>$(info)</code>、<code>$(origin)</code> 可以查看规则、变量来源和重建范围。</li>
+</ul>
+<span id="more"></span>
+
+<h2 id="缩写说明"><a href="#缩写说明" class="headerlink" title="缩写说明"></a>缩写说明</h2><table>
+<thead>
+<tr>
+<th>缩写或名称</th>
+<th>英文全称或含义</th>
+<th>在本文中的作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>GNU</td>
+<td>GNU’s Not Unix</td>
+<td>GNU Make 是本文使用的构建工具。</td>
+</tr>
+<tr>
+<td>GCC</td>
+<td>GNU Compiler Collection</td>
+<td>编译器集合，本文通过 <code>gcc</code> 编译和链接 C 程序。</td>
+</tr>
+<tr>
+<td><code>CC</code></td>
+<td>C Compiler</td>
+<td>C 编译器命令，默认通常为 <code>cc</code>。</td>
+</tr>
+<tr>
+<td><code>CPPFLAGS</code></td>
+<td>C Preprocessor Flags</td>
+<td>C 预处理参数，例如头文件目录和宏定义。</td>
+</tr>
+<tr>
+<td><code>CFLAGS</code></td>
+<td>C Compiler Flags</td>
+<td>C 编译选项，例如标准版本、优化等级和警告选项。</td>
+</tr>
+<tr>
+<td><code>LDFLAGS</code> &#x2F; <code>LDLIBS</code></td>
+<td>Linker Flags &#x2F; Linker Libraries</td>
+<td>链接选项和需要链接的库。</td>
+</tr>
+<tr>
+<td><code>VPATH</code></td>
+<td>Virtual Path</td>
+<td>Make 查找依赖文件时使用的搜索路径。</td>
+</tr>
+<tr>
+<td><code>DEPS</code></td>
+<td>Dependencies</td>
+<td>依赖文件列表，通常由 <code>.o</code> 名称推导出 <code>.d</code> 名称。</td>
+</tr>
+<tr>
+<td><code>RM</code></td>
+<td>Remove</td>
+<td>Make 内置的命令变量，默认值为 <code>rm -f</code>。</td>
+</tr>
+<tr>
+<td><code>.mk</code> &#x2F; <code>.o</code> &#x2F; <code>.d</code></td>
+<td>Makefile Fragment &#x2F; Object File &#x2F; Dependency File</td>
+<td>被包含的规则片段、可重定位目标文件和依赖文件。</td>
+</tr>
+</tbody></table>
+<h2 id="一、Make-的工作模型"><a href="#一、Make-的工作模型" class="headerlink" title="一、Make 的工作模型"></a>一、Make 的工作模型</h2><p>Makefile 的基本单位是规则，由目标、依赖和命令三部分组成。命令行的行首必须是制表符，不能用空格代替。</p>
+<figure class="highlight makefile"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="section">app: main.o math.o</span></span><br><span class="line">	<span class="variable">$(CC)</span> <span class="variable">$(LDFLAGS)</span> -o <span class="variable">$@</span> <span class="variable">$^</span> <span class="variable">$(LDLIBS)</span></span><br></pre></td></tr></table></figure>
+
+<p>执行 <code>make</code> 时，Make 先确定默认目标（通常是文件中第一条规则的目标），沿依赖关系向下展开，再自底向上更新：依赖不存在或比目标新时执行对应命令，否则跳过。这正是增量编译的由来。</p>
+<h3 id="1-从一条命令到分步编译"><a href="#1-从一条命令到分步编译" class="headerlink" title="1. 从一条命令到分步编译"></a>1. 从一条命令到分步编译</h3><p>小型程序只有几个 C 文件时，用一条命令直接编译很方便：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">gcc main.c math.c -o app</span><br></pre></td></tr></table></figure>
+
+<p>但每次执行都要重新处理所有源文件。GCC 处理单个 C 文件会经历以下阶段：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">main.c  →  预处理  →  main.i</span><br><span class="line">        →  编译    →  main.s</span><br><span class="line">        →  汇编    →  main.o</span><br><span class="line"></span><br><span class="line">main.o + math.o + 其他目标文件  →  链接  →  app</span><br></pre></td></tr></table></figure>
+
+<p><code>.i</code> 和 <code>.s</code> 一般不需要保存。保留每个编译单元生成的 <code>.o</code>，修改一个 <code>.c</code> 时只需重编对应的 <code>.o</code> 再重新链接，其他目标文件可以复用。</p>
+<h3 id="2-伪目标"><a href="#2-伪目标" class="headerlink" title="2. 伪目标"></a>2. 伪目标</h3><p><code>.PHONY</code> 把目标声明为伪目标，Make 不再检查同名文件是否存在或更新时间，每次都执行命令。<code>all</code>、<code>clean</code>、<code>install</code> 这类入口通常声明为伪目标；真正的产物文件不能声明成伪目标，否则会失去时间戳判断。</p>
+<figure class="highlight makefile"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta"><span class="keyword">.PHONY</span>: all clean</span></span><br><span class="line"><span class="section">all: app</span></span><br><span class="line"><span class="section">clean:</span></span><br><span class="line">	<span class="variable">$(RM)</span> *.o app</span><br></pre></td></tr></table></figure>
+
+<h2 id="二、变量与函数"><a href="#二、变量与函数" class="headerlink" title="二、变量与函数"></a>二、变量与函数</h2><h3 id="1-赋值方式与展开时机"><a href="#1-赋值方式与展开时机" class="headerlink" title="1. 赋值方式与展开时机"></a>1. 赋值方式与展开时机</h3><table>
+<thead>
+<tr>
+<th>写法</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>=</code></td>
+<td>递归展开，引用变量时才计算右侧内容。</td>
+</tr>
+<tr>
+<td><code>:=</code></td>
+<td>立即展开，赋值时就计算右侧内容。</td>
+</tr>
+<tr>
+<td><code>?=</code></td>
+<td>仅在变量尚未定义时赋值。</td>
+</tr>
+<tr>
+<td><code>+=</code></td>
+<td>向已有变量追加内容，展开时机跟随变量原来的类型。</td>
+</tr>
+<tr>
+<td><code>!=</code></td>
+<td>执行 Shell 命令并把输出赋给变量。</td>
+</tr>
+</tbody></table>
+<p><code>:=</code> 与 <code>=</code> 的差异会影响引用其他变量的结果。需要保存当前值的快照时使用 <code>:=</code>，需要用到时再展开时使用 <code>=</code>。</p>
+<p>变量也可以由命令行或环境提供：</p>
+<figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">make CC=clang CFLAGS=<span class="string">&#x27;-O2 -g&#x27;</span></span><br></pre></td></tr></table></figure>
+
+<p>命令行变量优先级最高，会覆盖 Makefile 中的普通赋值；<code>override</code> 可以让 Makefile 中的赋值重新生效。变量来源可以用 <code>$(origin 变量名)</code> 查看，常见返回值为 <code>undefined</code>、<code>default</code>、<code>environment</code>、<code>file</code> 和 <code>command line</code>。</p>
+<h3 id="2-常用文本函数"><a href="#2-常用文本函数" class="headerlink" title="2. 常用文本函数"></a>2. 常用文本函数</h3><figure class="highlight makefile"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">SRC_DIRS := src lib</span><br><span class="line">SOURCES := <span class="variable">$(<span class="built_in">foreach</span> <span class="built_in">dir</span>,<span class="variable">$(SRC_DIRS)</span>,$(<span class="built_in">wildcard</span> <span class="variable">$(dir)</span>/*.c)</span>)</span><br><span class="line">INCLUDES := -I. <span class="variable">$(<span class="built_in">addprefix</span> -I,<span class="variable">$(SRC_DIRS)</span>)</span></span><br></pre></td></tr></table></figure>
+
+<table>
+<thead>
+<tr>
+<th>函数</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>$(wildcard 模式)</code></td>
+<td>查找匹配当前文件系统的文件，只匹配指定目录，不递归子目录。</td>
+</tr>
+<tr>
+<td><code>$(foreach 变量,列表,表达式)</code></td>
+<td>依次把列表中的词赋给临时变量并展开表达式。</td>
+</tr>
+<tr>
+<td><code>$(addprefix 前缀,列表)</code></td>
+<td>给列表中的每个词加上前缀。</td>
+</tr>
+<tr>
+<td><code>$(patsubst 模式,替换,列表)</code></td>
+<td>按模式替换列表中的每个词，<code>%</code> 保留匹配到的部分。</td>
+</tr>
+<tr>
+<td><code>$(filter 模式,列表)</code></td>
+<td>只保留匹配模式的词。</td>
+</tr>
+<tr>
+<td><code>$(filter-out 模式,列表)</code></td>
+<td>去掉匹配模式的词。</td>
+</tr>
+<tr>
+<td><code>$(sort 列表)</code></td>
+<td>排序并去重。</td>
+</tr>
+<tr>
+<td><code>$(words 列表)</code></td>
+<td>统计以空白分隔的词数。</td>
+</tr>
+<tr>
+<td><code>$(shell 命令)</code></td>
+<td>执行 Shell 命令并获取输出。</td>
+</tr>
+</tbody></table>
+<p><code>$(shell ...)</code> 在 Make 读取 Makefile 时执行，适合做简单的目录扫描，例如 <code>$(sort $(shell find src -type f -name &#39;*.c&#39;))</code>。但 <code>find</code> 的结果依赖当前文件系统，且会递归进入所有子目录；手工列目录配合 <code>wildcard</code> 更可控。</p>
+<p>用 <code>info</code> 或 <code>warning</code> 可以在解析阶段打印变量值，<code>error</code> 则直接终止构建：</p>
+<figure class="highlight makefile"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="variable">$(info SOURCE_COUNT = $(words <span class="variable">$(SOURCES)</span>)</span>)</span><br></pre></td></tr></table></figure>
+
+<p>这些函数在 Make 解析 Makefile 时求值，因此即使所有目标都是最新的，信息仍会输出。</p>
+<h2 id="三、模式规则与自动变量"><a href="#三、模式规则与自动变量" class="headerlink" title="三、模式规则与自动变量"></a>三、模式规则与自动变量</h2><h3 id="1-从源文件清单推导目标名称"><a href="#1-从源文件清单推导目标名称" class="headerlink" title="1. 从源文件清单推导目标名称"></a>1. 从源文件清单推导目标名称</h3><figure class="highlight makefile"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">OBJECTS := <span class="variable">$(<span class="built_in">patsubst</span> %.c,build/%.o,<span class="variable">$(SOURCES)</span>)</span></span><br><span class="line">DEPS := $(OBJECTS:.o=.d)</span><br></pre></td></tr></table></figure>
+
+<p><code>$(OBJECTS:.o=.d)</code> 是替换引用的简写，把每个目标名称末尾的 <code>.o</code> 换成 <code>.d</code>。这两行只计算文件名，不创建目录或文件。由于源文件路径不同，<code>src/main.c</code> 会映射到 <code>build/src/main.o</code>，需要确保输出目录存在，或保证清单中每个名称唯一。</p>
+<h3 id="2-模式规则"><a href="#2-模式规则" class="headerlink" title="2. 模式规则"></a>2. 模式规则</h3><p>模式规则用 <code>%</code> 描述一类目标的生成方式：</p>
+<figure class="highlight makefile"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="section">build/%.o: %.c Makefile</span></span><br><span class="line">	@mkdir -p $(@D)</span><br><span class="line">	<span class="variable">$(CC)</span> <span class="variable">$(CPPFLAGS)</span> <span class="variable">$(INCLUDES)</span> <span class="variable">$(CFLAGS)</span> \</span><br><span class="line">		-std=gnu11 -Wall -Wextra -MMD -MP \</span><br><span class="line">		-c <span class="variable">$&lt;</span> -o <span class="variable">$@</span></span><br></pre></td></tr></table></figure>
+
+<p>目标 <code>build/src/main.o</code> 中 <code>%</code> 匹配 <code>src/main</code>，第一个依赖因此是 <code>src/main.c</code>。把 <code>Makefile</code> 也写成依赖，修改编译选项或规则后所有目标都会失效。命令行的 <code>@</code> 只抑制正常构建时的命令回显，不改变命令本身；<code>mkdir -p</code> 建立输出目录，<code>-c</code> 表示只编译到目标文件，<code>-o</code> 指定输出路径。</p>
+<table>
+<thead>
+<tr>
+<th>自动变量</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>$@</code></td>
+<td>当前目标文件。</td>
+</tr>
+<tr>
+<td><code>$&lt;</code></td>
+<td>第一个普通依赖。</td>
+</tr>
+<tr>
+<td><code>$^</code></td>
+<td>去重后的所有普通依赖。</td>
+</tr>
+<tr>
+<td><code>$?</code></td>
+<td>比目标新的所有依赖。</td>
+</tr>
+<tr>
+<td><code>$*</code></td>
+<td>模式规则中 <code>%</code> 匹配到的部分。</td>
+</tr>
+<tr>
+<td><code>$(@D)</code> &#x2F; <code>$(@F)</code></td>
+<td>目标所在目录和目标文件名。</td>
+</tr>
+</tbody></table>
+<p>编译规则使用 <code>$&lt;</code> 而不是 <code>$^</code>，避免把 <code>Makefile</code> 等非源码依赖也传给编译器。链接规则则正好相反：</p>
+<figure class="highlight makefile"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="section">app: <span class="variable">$(OBJECTS)</span></span></span><br><span class="line">	<span class="variable">$(CC)</span> <span class="variable">$(CFLAGS)</span> <span class="variable">$(LDFLAGS)</span> -o <span class="variable">$@</span> <span class="variable">$^</span> <span class="variable">$(LDLIBS)</span></span><br></pre></td></tr></table></figure>
+
+<p>此时 <code>$@</code> 是 <code>app</code>，<code>$^</code> 是全部目标文件，库参数写在引用它们的目标文件之后。</p>
+<h3 id="3-VPATH-与目录搜索"><a href="#3-VPATH-与目录搜索" class="headerlink" title="3. VPATH 与目录搜索"></a>3. VPATH 与目录搜索</h3><p><code>VPATH</code> 让 Make 在列出的目录中查找依赖文件，但不改变目标名称。例如：</p>
+<figure class="highlight makefile"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">VPATH := src:lib</span><br></pre></td></tr></table></figure>
+
+<p>目标 <code>build/main.o</code> 依赖 <code>main.c</code>，当前目录没有 <code>main.c</code> 时，Make 会依次查找 <code>src/main.c</code>、<code>lib/main.c</code>，并把找到的路径存入 <code>$&lt;</code>。需要注意两点：</p>
+<ul>
+<li><code>VPATH</code> 只影响 Make 的依赖查找，不影响目标文件的命名，也不能代替编译器的 <code>-I</code> 头文件搜索路径。</li>
+<li>如果多个目录都有同名文件，Make 只会采用找到的第一个，可能导致目标映射碰撞；此时应保留相对路径区分。</li>
+</ul>
+<h2 id="四、依赖跟踪与增量编译"><a href="#四、依赖跟踪与增量编译" class="headerlink" title="四、依赖跟踪与增量编译"></a>四、依赖跟踪与增量编译</h2><h3 id="1-编译器生成依赖文件"><a href="#1-编译器生成依赖文件" class="headerlink" title="1. 编译器生成依赖文件"></a>1. 编译器生成依赖文件</h3><p>只写 <code>build/%.o: %.c</code> 时，Make 并不知道源文件中包含哪些头文件。修改被包含的 <code>.h</code> 后，如果源文件本身没变，对应的目标文件不会重编，产物可能与源码不一致。</p>
+<p>编译选项中的 <code>-MMD</code> 让 GCC 在生成目标文件的同时记录非系统头文件依赖，<code>-MP</code> 额外为每个头文件生成空规则。以 <code>main.c</code> 包含 <code>config.h</code> 为例，生成的 <code>.d</code> 文件内容类似：</p>
+<figure class="highlight makefile"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="section">build/main.o: src/main.c src/config.h</span></span><br><span class="line"></span><br><span class="line"><span class="section">src/config.h:</span></span><br></pre></td></tr></table></figure>
+
+<p>空规则的作用是：当头文件被删除或重命名且源码已同步修改时，旧的 <code>.d</code> 仍可能提到它，Make 不会因为找不到该依赖而直接失败，而是继续尝试重新编译；如果源码仍然引用缺失的头文件，编译器会给出明确错误。</p>
+<h3 id="2-读取依赖文件"><a href="#2-读取依赖文件" class="headerlink" title="2. 读取依赖文件"></a>2. 读取依赖文件</h3><p>在 Makefile 末尾写入：</p>
+<figure class="highlight makefile"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">-include</span> <span class="variable">$(DEPS)</span></span><br></pre></td></tr></table></figure>
+
+<p><code>-include</code> 与 <code>include</code> 一样在解析阶段读取文件，区别是文件不存在时不报错。首次构建时 <code>.d</code> 尚未生成，因此必须使用 <code>-include</code>。后续构建中，Make 会把 <code>.d</code> 里的头文件依赖与原有规则合并，得到完整的依赖图。</p>
+<table>
+<thead>
+<tr>
+<th>变化</th>
+<th>需要更新的文件</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>没有文件变化</td>
+<td>复用现有结果，不重新编译或链接。</td>
+</tr>
+<tr>
+<td>只修改某个 <code>.c</code></td>
+<td>重新生成对应的目标文件和 <code>.d</code>，再重新链接。</td>
+</tr>
+<tr>
+<td>只修改某个 <code>.h</code></td>
+<td>重新编译所有直接或间接包含它的编译单元，再重新链接。</td>
+</tr>
+<tr>
+<td>修改 Makefile</td>
+<td>依赖 Makefile 的目标全部重编（前提是规则里显式写了该依赖）。</td>
+</tr>
+</tbody></table>
+<p><strong>时间戳无法记录编译命令的变化。</strong> 只在命令行切换 <code>CC</code> 或 <code>CFLAGS</code> 不会改变任何文件的时间戳，Make 会认为目标仍然最新。切换工具链、改变编译参数或修改构建选项时，应使用独立的输出目录，或先执行清理。</p>
+<h2 id="五、阅读真实项目的-Makefile"><a href="#五、阅读真实项目的-Makefile" class="headerlink" title="五、阅读真实项目的 Makefile"></a>五、阅读真实项目的 Makefile</h2><p>真实项目通常由多个文件组成，常见结构如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">project/</span><br><span class="line">├── Makefile            顶层入口：默认目标、变量定义、包含其他片段</span><br><span class="line">├── mk/</span><br><span class="line">│   └── modules.mk      模块清单：定义源文件列表与搜索路径</span><br><span class="line">└── src/</span><br><span class="line">    └── main.c</span><br></pre></td></tr></table></figure>
+
+<p>阅读时可以先回答几个问题：</p>
+<ol>
+<li><strong>默认目标是什么</strong>：第一条非模式规则的目标，或显式设置的 <code>.DEFAULT_GOAL</code>。</li>
+<li><strong>变量从哪里来</strong>：Makefile 赋值、<code>?=</code> 默认值、环境变量还是命令行覆盖；用 <code>$(origin)</code> 确认。</li>
+<li><strong>包含了哪些片段</strong>：<code>include</code> 的位置决定变量生效顺序，被包含文件可以继续定义变量和规则。</li>
+<li><strong>模式规则如何匹配</strong>：关注 <code>%</code>、<code>VPATH</code> 和自动变量，确定某个源文件实际变成哪个目标。</li>
+<li><strong>增量依赖是否完整</strong>：是否生成并读取 <code>.d</code>，是否把 Makefile 本身作为依赖。</li>
+<li><strong>清理与并行</strong>：<code>clean</code> 删除哪些产物；并行构建 <code>-j</code> 下是否存在未声明的依赖。</li>
+</ol>
+<p>一个常见的源码清单写法是把目录列表和文件扫描分开：</p>
+<figure class="highlight makefile"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">DIRS := app driver lib</span><br><span class="line">SOURCES := <span class="variable">$(<span class="built_in">foreach</span> d,<span class="variable">$(DIRS)</span>,$(<span class="built_in">wildcard</span> <span class="variable">$(d)</span>/*.c)</span>)</span><br></pre></td></tr></table></figure>
+
+<p><code>wildcard</code> 不会递归子目录，新增子目录时要显式加入列表。另一种写法是 <code>$(sort $(shell find ...))</code>，覆盖范围更广，但也更容易把示例、测试或生成代码意外纳入编译。</p>
+<h2 id="六、调试与验证"><a href="#六、调试与验证" class="headerlink" title="六、调试与验证"></a>六、调试与验证</h2><h3 id="1-预览与强制重建"><a href="#1-预览与强制重建" class="headerlink" title="1. 预览与强制重建"></a>1. 预览与强制重建</h3><figure class="highlight sh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">make -n                 <span class="comment"># 只打印将要执行的命令，不真正执行</span></span><br><span class="line">make -B                 <span class="comment"># 忽略时间戳，强制重建所有目标</span></span><br><span class="line">make -Bn build/main.o   <span class="comment"># 预览单个目标的重建命令</span></span><br><span class="line">make -W include/a.h     <span class="comment"># 假定某个头文件刚被修改，观察受影响范围</span></span><br><span class="line">make -j4                <span class="comment"># 并行构建</span></span><br><span class="line">make -C build           <span class="comment"># 先进入目录再读取 Makefile</span></span><br></pre></td></tr></table></figure>
+
+<p><code>-n</code> 仍会解析 <code>include</code>、展开变量并计算依赖，所以能发现规则缺失和变量错误；解析阶段的 <code>$(shell ...)</code> 以及递归调用 Make 的命令可能例外。<code>-W</code> 适合配合 <code>-n</code> 模拟头文件变化，此时不要同时使用 <code>-B</code>，否则所有目标都会进入重建计划。</p>
+<h3 id="2-打印与调试"><a href="#2-打印与调试" class="headerlink" title="2. 打印与调试"></a>2. 打印与调试</h3><figure class="highlight makefile"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="variable">$(info CC = <span class="variable">$(CC)</span>, <span class="built_in">origin</span> = $(<span class="built_in">origin</span> CC)</span>)</span><br><span class="line"><span class="variable">$(info OBJECTS = <span class="variable">$(OBJECTS)</span>)</span></span><br></pre></td></tr></table></figure>
+
+<p><code>$(info ...)</code> 打印变量值，<code>$(warning ...)</code> 打印警告但继续执行，<code>$(error ...)</code> 终止构建。命令行 <code>make -p</code> 或 <code>make -d</code> 输出更多内部信息，适合排查隐式规则和变量来源，但输出量较大。</p>
+<p><strong>预览验证的是构建规则，不是编译结果。</strong> <code>make -n</code> 能确认源文件路径、目标路径和参数正确，但不会检查 C 语法和链接错误。规则正确、编译通过、链接成功和程序运行正常是不同层面的验证，需要分别确认。</p>
+<h2 id="参考资料"><a href="#参考资料" class="headerlink" title="参考资料"></a>参考资料</h2><ul>
+<li><a target="_blank" rel="noopener" href="https://www.gnu.org/software/make/manual/make.html">GNU Make 使用手册</a></li>
+<li><a target="_blank" rel="noopener" href="https://gcc.gnu.org/onlinedocs/gcc/Preprocessor-Options.html">GCC 预处理选项与依赖文件</a></li>
+<li><a target="_blank" rel="noopener" href="https://www.oreilly.com/library/view/managing-projects-with/0596006101/">Managing Projects with GNU Make（O’Reilly）</a></li>
+</ul>
+
+  </div>
+</article>
+
+
+
+        
+          <div id="footer-post-container">
+  <div id="footer-post">
+
+    <div id="nav-footer" style="display: none">
+      <ul>
+        
+          <li><a href="/cactus-theme/">首页</a></li>
+        
+          <li><a href="/cactus-theme/about/">关于</a></li>
+        
+          <li><a href="/cactus-theme/archives/">归档</a></li>
+        
+          <li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li>
+        
+      </ul>
+    </div>
+
+    
+    
+      <div id="toc-footer" style="display: none">
+        <ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#TL-DR%EF%BC%88%E6%A0%B8%E5%BF%83%E9%80%9F%E8%A7%88%EF%BC%89"><span class="toc-number">1.</span> <span class="toc-text">TL;DR（核心速览）</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%BC%A9%E5%86%99%E8%AF%B4%E6%98%8E"><span class="toc-number">2.</span> <span class="toc-text">缩写说明</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81Make-%E7%9A%84%E5%B7%A5%E4%BD%9C%E6%A8%A1%E5%9E%8B"><span class="toc-number">3.</span> <span class="toc-text">一、Make 的工作模型</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E4%BB%8E%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E5%88%B0%E5%88%86%E6%AD%A5%E7%BC%96%E8%AF%91"><span class="toc-number">3.1.</span> <span class="toc-text">1. 从一条命令到分步编译</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E4%BC%AA%E7%9B%AE%E6%A0%87"><span class="toc-number">3.2.</span> <span class="toc-text">2. 伪目标</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81%E5%8F%98%E9%87%8F%E4%B8%8E%E5%87%BD%E6%95%B0"><span class="toc-number">4.</span> <span class="toc-text">二、变量与函数</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E8%B5%8B%E5%80%BC%E6%96%B9%E5%BC%8F%E4%B8%8E%E5%B1%95%E5%BC%80%E6%97%B6%E6%9C%BA"><span class="toc-number">4.1.</span> <span class="toc-text">1. 赋值方式与展开时机</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E5%B8%B8%E7%94%A8%E6%96%87%E6%9C%AC%E5%87%BD%E6%95%B0"><span class="toc-number">4.2.</span> <span class="toc-text">2. 常用文本函数</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81%E6%A8%A1%E5%BC%8F%E8%A7%84%E5%88%99%E4%B8%8E%E8%87%AA%E5%8A%A8%E5%8F%98%E9%87%8F"><span class="toc-number">5.</span> <span class="toc-text">三、模式规则与自动变量</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E4%BB%8E%E6%BA%90%E6%96%87%E4%BB%B6%E6%B8%85%E5%8D%95%E6%8E%A8%E5%AF%BC%E7%9B%AE%E6%A0%87%E5%90%8D%E7%A7%B0"><span class="toc-number">5.1.</span> <span class="toc-text">1. 从源文件清单推导目标名称</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E6%A8%A1%E5%BC%8F%E8%A7%84%E5%88%99"><span class="toc-number">5.2.</span> <span class="toc-text">2. 模式规则</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-VPATH-%E4%B8%8E%E7%9B%AE%E5%BD%95%E6%90%9C%E7%B4%A2"><span class="toc-number">5.3.</span> <span class="toc-text">3. VPATH 与目录搜索</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81%E4%BE%9D%E8%B5%96%E8%B7%9F%E8%B8%AA%E4%B8%8E%E5%A2%9E%E9%87%8F%E7%BC%96%E8%AF%91"><span class="toc-number">6.</span> <span class="toc-text">四、依赖跟踪与增量编译</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E7%BC%96%E8%AF%91%E5%99%A8%E7%94%9F%E6%88%90%E4%BE%9D%E8%B5%96%E6%96%87%E4%BB%B6"><span class="toc-number">6.1.</span> <span class="toc-text">1. 编译器生成依赖文件</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E8%AF%BB%E5%8F%96%E4%BE%9D%E8%B5%96%E6%96%87%E4%BB%B6"><span class="toc-number">6.2.</span> <span class="toc-text">2. 读取依赖文件</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81%E9%98%85%E8%AF%BB%E7%9C%9F%E5%AE%9E%E9%A1%B9%E7%9B%AE%E7%9A%84-Makefile"><span class="toc-number">7.</span> <span class="toc-text">五、阅读真实项目的 Makefile</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AD%E3%80%81%E8%B0%83%E8%AF%95%E4%B8%8E%E9%AA%8C%E8%AF%81"><span class="toc-number">8.</span> <span class="toc-text">六、调试与验证</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E9%A2%84%E8%A7%88%E4%B8%8E%E5%BC%BA%E5%88%B6%E9%87%8D%E5%BB%BA"><span class="toc-number">8.1.</span> <span class="toc-text">1. 预览与强制重建</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E6%89%93%E5%8D%B0%E4%B8%8E%E8%B0%83%E8%AF%95"><span class="toc-number">8.2.</span> <span class="toc-text">2. 打印与调试</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%8F%82%E8%80%83%E8%B5%84%E6%96%99"><span class="toc-number">9.</span> <span class="toc-text">参考资料</span></a></li></ol>
+      </div>
+    
+
+    <div id="share-footer" style="display: none">
+      <ul>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.facebook.com/sharer.php?u=http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/"><i class="fab fa-facebook fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://twitter.com/share?url=http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/&text=GNU Make 学习总结——从依赖规则到增量编译"><i class="fab fa-twitter fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.linkedin.com/shareArticle?url=http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/&title=GNU Make 学习总结——从依赖规则到增量编译"><i class="fab fa-linkedin fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://pinterest.com/pin/create/bookmarklet/?url=http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/&is_video=false&description=GNU Make 学习总结——从依赖规则到增量编译"><i class="fab fa-pinterest fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" href="mailto:?subject=GNU Make 学习总结——从依赖规则到增量编译&body=Check out this article: http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/"><i class="fa-solid fa-envelope fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://getpocket.com/save?url=http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/&title=GNU Make 学习总结——从依赖规则到增量编译"><i class="fab fa-get-pocket fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://reddit.com/submit?url=http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/&title=GNU Make 学习总结——从依赖规则到增量编译"><i class="fab fa-reddit fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.stumbleupon.com/submit?url=http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/&title=GNU Make 学习总结——从依赖规则到增量编译"><i class="fab fa-stumbleupon fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://digg.com/submit?url=http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/&title=GNU Make 学习总结——从依赖规则到增量编译"><i class="fab fa-digg fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.tumblr.com/share/link?url=http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/&name=GNU Make 学习总结——从依赖规则到增量编译&description=&lt;h2 id=&#34;TL-DR（核心速览）&#34;&gt;&lt;a href=&#34;#TL-DR（核心速览）&#34; class=&#34;headerlink&#34; title=&#34;TL;DR（核心速览）&#34;&gt;&lt;/a&gt;TL;DR（核心速览）&lt;/h2&gt;&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;依赖驱动&lt;/strong&gt;　Make 读取 Makefile，从默认目标出发建立依赖树，只对过期的目标执行命令。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;规则与模式&lt;/strong&gt;　目标、依赖和命令组成规则；模式规则配合自动变量把一类源文件映射成目标文件。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;变量与函数&lt;/strong&gt;　&lt;code&gt;:=&lt;/code&gt;、&lt;code&gt;=&lt;/code&gt;、&lt;code&gt;+=&lt;/code&gt; 控制展开时机，&lt;code&gt;wildcard&lt;/code&gt;、&lt;code&gt;foreach&lt;/code&gt;、&lt;code&gt;patsubst&lt;/code&gt;、&lt;code&gt;filter-out&lt;/code&gt; 等函数通常用来生成文件清单。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;增量编译&lt;/strong&gt;　&lt;code&gt;-MMD -MP&lt;/code&gt; 在编译时生成 &lt;code&gt;.d&lt;/code&gt; 依赖文件，&lt;code&gt;-include&lt;/code&gt; 把它们读回 Make，头文件变化才能触发重编。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;调试验证&lt;/strong&gt;　&lt;code&gt;make -n&lt;/code&gt;、&lt;code&gt;-B&lt;/code&gt;、&lt;code&gt;-W&lt;/code&gt;、&lt;code&gt;$(info)&lt;/code&gt;、&lt;code&gt;$(origin)&lt;/code&gt; 可以查看规则、变量来源和重建范围。&lt;/li&gt;
+&lt;/ul&gt;"><i class="fab fa-tumblr fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://news.ycombinator.com/submitlink?u=http://example.com/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/&t=GNU Make 学习总结——从依赖规则到增量编译"><i class="fab fa-hacker-news fa-lg" aria-hidden="true"></i></a></li>
+</ul>
+
+    </div>
+
+    <div id="actions-footer">
+        <a id="menu" class="icon" href="#" onclick="$('#nav-footer').toggle();return false;"><i class="fa-solid fa-bars fa-lg" aria-hidden="true"></i> 菜单</a>
+        
+          <a id="toc" class="icon" href="#" onclick="$('#toc-footer').toggle();return false;"><i class="fa-solid fa-list fa-lg" aria-hidden="true"></i> 目录</a>
+        
+        <a id="share" class="icon" href="#" onclick="$('#share-footer').toggle();return false;"><i class="fa-solid fa-share-alt fa-lg" aria-hidden="true"></i> 分享</a>
+        <a id="top" style="display:none" class="icon" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up fa-lg" aria-hidden="true"></i> 返回顶部</a>
+    </div>
+
+  </div>
+</div>
+
+        
+        <footer id="footer">
+  <div class="footer-left">
+    Copyright &copy;
+    
+    
+    2016-2026
+    yjrqz777
+  </div>
+  <div class="footer-right">
+    <nav>
+      <ul>
+        <!--
+       --><li><a href="/cactus-theme/">首页</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/about/">关于</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/archives/">归档</a></li><!--
+     --><!--
+       --><li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li><!--
+     -->
+      </ul>
+    </nav>
+  </div>
+</footer>
+
+    </div>
+    <!-- styles -->
+
+
+
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" onload="this.onload=null;this.rel='stylesheet'"/>
+
+
+    <!-- jquery -->
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous"></script>
+
+
+
+
+<!-- clipboard -->
+
+  
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/clipboard.js/2.0.7/clipboard.min.js" crossorigin="anonymous"></script>
+  
+  <script type="text/javascript">
+  $(function() {
+    // copy-btn HTML
+    var btn = "<span class=\"btn-copy tooltipped tooltipped-sw\" aria-label=\"复制到粘贴板！\">";
+    btn += '<i class="fa-regular fa-clone"></i>';
+    btn += '</span>';
+    // mount it!
+    $(".highlight table").before(btn);
+    var clip = new ClipboardJS('.btn-copy', {
+      text: function(trigger) {
+        return Array.from(trigger.nextElementSibling.querySelectorAll('.code')).reduce((str,it)=>str+it.innerText+'\n','')
+      }
+    });
+    clip.on('success', function(e) {
+      e.trigger.setAttribute('aria-label', "复制成功！");
+      e.clearSelection();
+    })
+  })
+  </script>
+
+
+<script src="/cactus-theme/js/main.js"></script>
+
+<!-- search -->
+
+<!-- Baidu Analytics -->
+
+<!-- Cloudflare Analytics -->
+
+<!-- Disqus Comments -->
+
+<!-- utterances Comments -->
+
+
+<!-- hexo injector body_end start --><script type="text/javascript">
+  (function () {
+    var nodes = document.querySelectorAll('pre.mermaid');
+    if (!nodes.length || window.__hexoMermaidLoaded) return;
+
+    window.__hexoMermaidLoaded = true;
+
+    function renderMermaid () {
+      if (!window.mermaid) return;
+
+      window.mermaid.initialize({"startOnLoad":false,"theme":"default"});
+
+      if (typeof window.mermaid.run === 'function') {
+        window.mermaid.run({ nodes: Array.prototype.slice.call(nodes) });
+      } else if (typeof window.mermaid.init === 'function') {
+        window.mermaid.init(undefined, nodes);
+      }
+    }
+
+    if (window.mermaid) {
+      renderMermaid();
+      return;
+    }
+
+    var script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/mermaid@9.4.3/dist/mermaid.min.js';
+    script.onload = renderMermaid;
+    document.head.appendChild(script);
+  })();
+</script><!-- hexo injector body_end end --></body>
+</html>
