@@ -1,0 +1,326 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制 | YJRQZ777</title><meta name="author" content="yjrqz777"><meta name="copyright" content="yjrqz777"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#ffffff"><meta name="description" content="厘清 TXE（发送数据寄存器空）与 TC（发送完成）两个中断源的差异，拆解&quot;主循环入队、开启 TXE 中断、ISR 发送单字节、队列空关闭中断&quot;的接力机制，说明入队与开启中断的先后顺序依据，以及 TC 中断的适用场景。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制">
+<meta property="og:url" content="http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/index.html">
+<meta property="og:site_name" content="YJRQZ777">
+<meta property="og:description" content="厘清 TXE（发送数据寄存器空）与 TC（发送完成）两个中断源的差异，拆解&quot;主循环入队、开启 TXE 中断、ISR 发送单字节、队列空关闭中断&quot;的接力机制，说明入队与开启中断的先后顺序依据，以及 TC 中断的适用场景。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://avatars.githubusercontent.com/u/76079782?v=4">
+<meta property="article:published_time" content="2026-12-28T02:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-30T10:45:17.594Z">
+<meta property="article:author" content="yjrqz777">
+<meta property="article:tag" content="USART">
+<meta property="article:tag" content="串口">
+<meta property="article:tag" content="中断">
+<meta property="article:tag" content="TXE">
+<meta property="article:tag" content="TC">
+<meta property="article:tag" content="CH32">
+<meta property="article:tag" content="环形缓冲">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://avatars.githubusercontent.com/u/76079782?v=4"><link rel="shortcut icon" href="/img/star.ico"><link rel="canonical" href="http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free/css/all.min.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fancyapps/ui/dist/fancybox/fancybox.min.css" media="print" onload="this.media='all'"><script>const GLOBAL_CONFIG = { 
+  root: '/',
+  algolia: undefined,
+  localSearch: undefined,
+  translate: undefined,
+  noticeOutdate: undefined,
+  highlight: {"plugin":"highlighjs","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false},
+  copy: {
+    success: '复制成功',
+    error: '复制错误',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    post: false
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'fancybox',
+  Snackbar: undefined,
+  source: {
+    justifiedGallery: {
+      js: 'https://cdn.jsdelivr.net/npm/flickr-justified-gallery/dist/fjGallery.min.js',
+      css: 'https://cdn.jsdelivr.net/npm/flickr-justified-gallery/dist/fjGallery.min.css'
+    }
+  },
+  isPhotoFigcaption: false,
+  islazyload: false,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  }
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: 'USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制',
+  isPost: true,
+  isHome: false,
+  isHighlightShrink: false,
+  isToc: true,
+  postUpdate: '2026-12-30 18:45:17'
+}</script><noscript><style type="text/css">
+  #nav {
+    opacity: 1
+  }
+  .justified-gallery img {
+    opacity: 1
+  }
+
+  #recent-posts time,
+  #post-meta time {
+    display: inline !important
+  }
+</style></noscript><script>(win=>{
+    win.saveToLocal = {
+      set: function setWithExpiry(key, value, ttl) {
+        if (ttl === 0) return
+        const now = new Date()
+        const expiryDay = ttl * 86400000
+        const item = {
+          value: value,
+          expiry: now.getTime() + expiryDay,
+        }
+        localStorage.setItem(key, JSON.stringify(item))
+      },
+
+      get: function getWithExpiry(key) {
+        const itemStr = localStorage.getItem(key)
+
+        if (!itemStr) {
+          return undefined
+        }
+        const item = JSON.parse(itemStr)
+        const now = new Date()
+
+        if (now.getTime() > item.expiry) {
+          localStorage.removeItem(key)
+          return undefined
+        }
+        return item.value
+      }
+    }
+  
+    win.getScript = url => new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = url
+      script.async = true
+      script.onerror = reject
+      script.onload = script.onreadystatechange = function() {
+        const loadState = this.readyState
+        if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+        script.onload = script.onreadystatechange = null
+        resolve()
+      }
+      document.head.appendChild(script)
+    })
+  
+    win.getCSS = (url,id = false) => new Promise((resolve, reject) => {
+      const link = document.createElement('link')
+      link.rel = 'stylesheet'
+      link.href = url
+      if (id) link.id = id
+      link.onerror = reject
+      link.onload = link.onreadystatechange = function() {
+        const loadState = this.readyState
+        if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+        link.onload = link.onreadystatechange = null
+        resolve()
+      }
+      document.head.appendChild(link)
+    })
+  
+      win.activateDarkMode = function () {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      win.activateLightMode = function () {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff')
+        }
+      }
+      const t = saveToLocal.get('theme')
+    
+          if (t === 'dark') activateDarkMode()
+          else if (t === 'light') activateLightMode()
+        
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        if (asideStatus === 'hide') {
+          document.documentElement.classList.add('hide-aside')
+        } else {
+          document.documentElement.classList.remove('hide-aside')
+        }
+      }
+    
+    const detectApple = () => {
+      if(/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)){
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+    })(window)</script><link rel="stylesheet" href="/css/font.css"><link rel="stylesheet" href="/css/custom.css"><meta name="generator" content="Hexo 6.3.0"></head><body><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img is-center"><img src="https://avatars.githubusercontent.com/u/76079782?v=4" onerror="onerror=null;src='/img/friend_404.gif'" alt="avatar"/></div><div class="sidebar-site-data site-data is-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">61</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">145</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">9</div></a></div><hr/><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> About</span></a></div><div class="menus_item"><a class="site-page" href="/cactus-theme/"><i class="fa-fw fas fa-tags"></i><span> cactus主题</span></a></div><div class="menus_item"><a class="site-page" href="/picture/"><i class="fa-fw fas fa-folder-open"></i><span> 图库</span></a></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><i class="fa-fw fas fa-list"></i><span> 工具</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/ascii-generator/"><i class="fa-fw fa-solid fa-repeat"></i><span> Ascii</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://translator.yjrqz777.win"><i class="fa-fw fas fa-link"></i><span> Translator</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://cf.yjrqz777.win"><i class="fa-fw fas fa-link"></i><span> Cfimage</span></a></li><li><a class="site-page child" href="/findyakult/"><i class="fa-fw fas fa-link"></i><span> Findyakult</span></a></li></ul></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header"><nav id="nav"><span id="blog-info"><a href="/" title="YJRQZ777"><img class="site-icon" src="/img/tree.ico"/><span class="site-name">YJRQZ777</span></a></span><div id="menus"><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-heart"></i><span> About</span></a></div><div class="menus_item"><a class="site-page" href="/cactus-theme/"><i class="fa-fw fas fa-tags"></i><span> cactus主题</span></a></div><div class="menus_item"><a class="site-page" href="/picture/"><i class="fa-fw fas fa-folder-open"></i><span> 图库</span></a></div><div class="menus_item"><a class="site-page group" href="javascript:void(0);"><i class="fa-fw fas fa-list"></i><span> 工具</span><i class="fas fa-chevron-down"></i></a><ul class="menus_item_child"><li><a class="site-page child" href="/ascii-generator/"><i class="fa-fw fa-solid fa-repeat"></i><span> Ascii</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://translator.yjrqz777.win"><i class="fa-fw fas fa-link"></i><span> Translator</span></a></li><li><a class="site-page child" target="_blank" rel="noopener" href="https://cf.yjrqz777.win"><i class="fa-fw fas fa-link"></i><span> Cfimage</span></a></li><li><a class="site-page child" href="/findyakult/"><i class="fa-fw fas fa-link"></i><span> Findyakult</span></a></li></ul></div></div><div id="toggle-menu"><a class="site-page" href="javascript:void(0);"><i class="fas fa-bars fa-fw"></i></a></div></div></nav><div id="post-info"><h1 class="post-title">USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-28T02:00:00.000Z" title="发表于 2026-12-28 10:00:00">2026-12-28</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-30T10:45:17.594Z" title="更新于 2026-12-30 18:45:17">2026-12-30</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E5%B5%8C%E5%85%A5%E5%BC%8F/">嵌入式</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title="USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制"><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">阅读量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="post-content" id="article-container"><h2 id="结论速览"><a href="#结论速览" class="headerlink" title="结论速览"></a>结论速览</h2><ul>
+<li><strong>TXE</strong>（Transmit Data Register Empty）在 <code>DATAR</code> 中的数据被硬件取走、寄存器可以写入下一字节时置位；<strong>TC</strong>（Transmission Complete）在最后一帧完全移出到线上之后置位。</li>
+<li><strong>连续流式发送使用 TXE</strong>：ISR 每次进入写入一个字节，硬件发送完成后自动再次置位 TXE，字节依次发出，ISR 内不需要 <code>while</code> 等待。</li>
+<li><strong>确认发送结束使用 TC</strong>：关闭串口、切换 RS485 收发方向、进入低功耗之前才需要；普通日志串口通常不开启 TC 中断。</li>
+<li>生产者必须”<strong>先 Push 成功，再开启 TXE</strong>“，ISR 必须”<strong>队列空时先关闭 TXE，再退出</strong>“。顺序相反会产生”字节留在 ring 中但中断已关闭”的数据丢失窗口。</li>
+<li>TXE 中断内<strong>不需要</strong>调用 <code>USART_ClearITPendingBit</code>：写 <code>DATAR</code> 本身就是清除 TXE 的方式（CH32 库对 TXE 也没有对应的清除函数）。</li>
+</ul>
+<span id="more"></span>
+
+<h2 id="1-TXE-和-TC-的区别"><a href="#1-TXE-和-TC-的区别" class="headerlink" title="1. TXE 和 TC 的区别"></a>1. TXE 和 TC 的区别</h2><table>
+<thead>
+<tr>
+<th></th>
+<th><code>USART_IT_TXE</code></th>
+<th><code>USART_IT_TC</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>全称</td>
+<td>Transmit Data Register <strong>Empty</strong>，发送数据寄存器空</td>
+<td>Transmission <strong>Complete</strong>，发送完成</td>
+</tr>
+<tr>
+<td>何时置位</td>
+<td><code>DATAR</code> 中的数据被硬件取走、DR 再次为空，可以写入下一字节</td>
+<td>最后一帧（起始位 + 8 数据位 + 停止位）全部从移位寄存器移出到线上之后</td>
+</tr>
+<tr>
+<td>用在哪</td>
+<td><strong>连续流式发送</strong>：每次进入 ISR 写入一个字节，硬件自动再次置位并触发下一次 ISR，字节依次发出</td>
+<td><strong>确认发送结束</strong>的时刻：关闭串口、切换 RS485 方向、进入低功耗之前</td>
+</tr>
+<tr>
+<td>复位初值</td>
+<td>通常为 1（DR 本为空）</td>
+<td>通常也为 1（线上没有数据在发送）</td>
+</tr>
+<tr>
+<td>怎么清</td>
+<td>向 <code>DATAR</code> 写入一个字节时自动清除</td>
+<td>读取 <code>STATR</code> 再写入 <code>DATAR</code>，或使用库函数 <code>USART_ClearITPendingBit</code></td>
+</tr>
+</tbody></table>
+<p>两者的语义区分：<strong>TXE 表示数据寄存器可以接收下一字节，TC 表示最后一个字节已完全移出发送线</strong>。</p>
+<p>因此，驱动连续发送使用的是 <strong>TXE</strong>，不是 TC。日志串口场景通常不开启 TC 中断。</p>
+<h2 id="2-中断接力发送的完整机制"><a href="#2-中断接力发送的完整机制" class="headerlink" title="2. 中断接力发送的完整机制"></a>2. 中断接力发送的完整机制</h2><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line">主循环：BspUartSendBuf/_write</span><br><span class="line">   └─ RingBufPush(数据) 成功 ──▶ USART_ITConfig(USART1, USART_IT_TXE, ENABLE)</span><br><span class="line">                                        │  (TXE=1 且 TXEIE=1，立即 pending)</span><br><span class="line">                                        ▼</span><br><span class="line">                         USART1_IRQHandler</span><br><span class="line">                            ├─ PopByte 取到数据</span><br><span class="line">                            │    ├─ 是 → USART_SendData(USART1, byte)   // 写 DR 清 TXE</span><br><span class="line">                            │    │        return                        // 退出</span><br><span class="line">                            │    │        ↓ 硬件将字节移入移位寄存器，DR 再次变空</span><br><span class="line">                            │    │        TXE 再次置 1 ──▶ 再次进入 ISR</span><br><span class="line">                            │    └─ 否（ring 为空）→ USART_ITConfig(TXE, DISABLE)</span><br><span class="line">                            │                       return            // 停止，不再进入</span><br></pre></td></tr></table></figure>
+
+<p>要点：</p>
+<ul>
+<li><strong>ISR 每次只发送一个字节</strong>，硬件负责在字节移入移位寄存器后再次置位 TXE 并触发中断，不需要在 ISR 内 <code>while</code> 循环。</li>
+<li><strong>ring 为空时必须关闭 TXE</strong>，否则 TXE 一直为 1、TXEIE 一直为 1，形成中断风暴，主循环无法继续执行。</li>
+<li>生产者顺序必须是”<strong>先 Push 成功，再开启 TXE</strong>“（与 <code>BspUartSendByte</code> 中的实现一致）；ISR 的顺序是”<strong>队列空时先关闭 TXE，再退出</strong>“。两者组合后，单核下中断延迟与抢占交错均安全，不会出现”字节留在 ring 中但中断被关闭”的情况。</li>
+<li>TXE 中断内不需要调用 <code>USART_ClearITPendingBit</code>：写 <code>DATAR</code> 本身就是清除 TXE 的方式（CH32 库对 TXE 也没有对应的清除函数）。</li>
+</ul>
+<h3 id="2-1-先-Push-后开启-TXE-的必要性"><a href="#2-1-先-Push-后开启-TXE-的必要性" class="headerlink" title="2.1 先 Push 后开启 TXE 的必要性"></a>2.1 先 Push 后开启 TXE 的必要性</h3><p>TXE 的复位初值为 <strong>1</strong>，即只要 <code>TXEIE=1</code>，中断条件立即成立。若顺序相反：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">主循环：USART_ITConfig(TXE, ENABLE)   // ring 为空，TXE=1，中断立即 pending</span><br><span class="line">         ── 尚未 Push ──▶ ISR 抢占</span><br><span class="line">                            ├─ PopByte → 空</span><br><span class="line">                            └─ DISABLE TXE</span><br><span class="line">主循环：RingBufPush(数据) 成功        // 字节进入 ring，但 TXE 中断已关闭</span><br><span class="line">         // 结果：字节留在 ring 中，不会发出</span><br></pre></td></tr></table></figure>
+
+<p>按”先 Push 后开启”的顺序，ISR 入口时 ring 中至少已有刚推入的字节，不存在”中断开启但队列为空”的窗口。ISR 关闭中断时若 ring 恰好为空，主循环在 ISR 之后才恢复执行，下一次调用会重新 Push 并开启中断。单核上 ISR 不会被主循环抢占，因此该顺序构成完整的同步协议。</p>
+<h2 id="3-伪代码"><a href="#3-伪代码" class="headerlink" title="3. 伪代码"></a>3. 伪代码</h2><figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">void</span> <span class="title function_">USART1_IRQHandler</span><span class="params">(<span class="type">void</span>)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="keyword">if</span> (USART_GetITStatus(USART1, USART_IT_TXE) == SET) &#123;</span><br><span class="line">        <span class="type">uint8_t</span> u8Byte;</span><br><span class="line">        <span class="keyword">if</span> (RingBufPopByte(&amp;s_tRingBufTx, &amp;u8Byte)) &#123;</span><br><span class="line">            USART_SendData(USART1, u8Byte);          <span class="comment">/* 写 DR，清 TXE，字节开始移出 */</span></span><br><span class="line">        &#125; <span class="keyword">else</span> &#123;</span><br><span class="line">            USART_ITConfig(USART1, USART_IT_TXE, DISABLE);  <span class="comment">/* 队列空：关闭 TXE 中断 */</span></span><br><span class="line">        &#125;</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<h2 id="4-TC-中断的适用场景"><a href="#4-TC-中断的适用场景" class="headerlink" title="4. TC 中断的适用场景"></a>4. TC 中断的适用场景</h2><p>TC 中断适用于”<strong>最后一字节彻底移出发送线时需要执行动作</strong>“的场景：</p>
+<ul>
+<li><strong>RS485 方向切换</strong>：TXE 仅说明数据已被搬入移位寄存器，此时立即将收发器从发送切换到接收，最后几帧会被截断。正确做法是在 TXE 取不到数据时调用 <code>USART_ITConfig(USART1, USART_IT_TC, ENABLE)</code>，在 TC ISR 中切换方向后关闭 TC。</li>
+<li><strong>关闭串口或进入低功耗</strong>：确认线上没有残留数据后再断电或关闭外设。</li>
+<li><strong>将一串数据作为一个发送完成事件</strong>：例如通知上层回调。</li>
+</ul>
+<p>仅向 H2 排针输出日志时不需要 TC 中断，日志最后几帧的尾部位宽丢失不影响使用，只需通过 TXE 送出字节流。</p>
+<h2 id="5-速查"><a href="#5-速查" class="headerlink" title="5. 速查"></a>5. 速查</h2><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>连续发送应开启的中断</td>
+<td><code>USART_IT_TXE</code></td>
+</tr>
+<tr>
+<td>TXE 的清除方式</td>
+<td>向 <code>DATAR</code> 写入一个字节，硬件自动清除</td>
+</tr>
+<tr>
+<td>TC 的清除方式</td>
+<td>读取 <code>STATR</code> 再写入 <code>DATAR</code>，或 <code>USART_ClearITPendingBit</code></td>
+</tr>
+<tr>
+<td>ISR 内是否需要循环</td>
+<td>不需要，每次中断只写入一个字节</td>
+</tr>
+<tr>
+<td>队列为空时的处理</td>
+<td>立即调用 <code>USART_ITConfig(..., TXE, DISABLE)</code>，避免中断风暴</td>
+</tr>
+<tr>
+<td>Push 与开启 TXE 的顺序</td>
+<td>先 Push 成功，再开启 TXE</td>
+</tr>
+<tr>
+<td>需要 TC 的场景</td>
+<td>RS485 切换方向、关闭串口、进入低功耗等确认发送结束的时刻</td>
+</tr>
+</tbody></table>
+</article><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/USART/">USART</a><a class="post-meta__tags" href="/tags/%E4%B8%B2%E5%8F%A3/">串口</a><a class="post-meta__tags" href="/tags/%E4%B8%AD%E6%96%AD/">中断</a><a class="post-meta__tags" href="/tags/TXE/">TXE</a><a class="post-meta__tags" href="/tags/TC/">TC</a><a class="post-meta__tags" href="/tags/CH32/">CH32</a><a class="post-meta__tags" href="/tags/%E7%8E%AF%E5%BD%A2%E7%BC%93%E5%86%B2/">环形缓冲</a></div><div class="post_share"></div></div><nav class="pagination-post" id="pagination"><div class="next-post pull-full"><a href="/2026/12/27/knowledge/embedded/mt7621-openwrt-local-feed-and-package-build/" title="OpenWrt 本地 Feed 接入与软件包编译——以 HLK-7621A 显示插件为例"><img class="cover" src="/img/linux.jpg" onerror="onerror=null;src='/img/404.jpg'" alt="cover of next post"><div class="pagination-info"><div class="label">下一篇</div><div class="next_info">OpenWrt 本地 Feed 接入与软件包编译——以 HLK-7621A 显示插件为例</div></div></a></div></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><div><a href="/2026/09/19/knowledge/embedded/ch32x035-dma-request-ws2812/" title="DMA 是被动搬运工：以 CH32X035 的 TIM1_UP + 通道 5 驱动 WS2812 为例"><div class="cover" style="background: var(--default-bg-color)"></div><div class="content is-center"><div class="date"><i class="far fa-calendar-alt fa-fw"></i> 2026-09-19</div><div class="title">DMA 是被动搬运工：以 CH32X035 的 TIM1_UP + 通道 5 驱动 WS2812 为例</div></div></a></div></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info"><div class="is-center"><div class="avatar-img"><img src="https://avatars.githubusercontent.com/u/76079782?v=4" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info__name">yjrqz777</div><div class="author-info__description">杂学家</div></div><div class="card-info-data site-data is-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">61</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">145</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">9</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/yjrqz777"><i class="fab fa-github"></i><span>Find me</span></a><div class="card-info-social-icons is-center"><a class="social-icon" href="https://github.com/yjrqz777" target="_blank" title="Github"><i class="fab fa-github" style="color: #24292e;"></i></a><a class="social-icon" href="mailto:yjrqz77@gmail.com" target="_blank" title="Email"><i class="fas fa-envelope" style="color: #4a7dbe;"></i></a></div></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">什么也没......</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%BB%93%E8%AE%BA%E9%80%9F%E8%A7%88"><span class="toc-number">1.</span> <span class="toc-text">结论速览</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#1-TXE-%E5%92%8C-TC-%E7%9A%84%E5%8C%BA%E5%88%AB"><span class="toc-number">2.</span> <span class="toc-text">1. TXE 和 TC 的区别</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#2-%E4%B8%AD%E6%96%AD%E6%8E%A5%E5%8A%9B%E5%8F%91%E9%80%81%E7%9A%84%E5%AE%8C%E6%95%B4%E6%9C%BA%E5%88%B6"><span class="toc-number">3.</span> <span class="toc-text">2. 中断接力发送的完整机制</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#2-1-%E5%85%88-Push-%E5%90%8E%E5%BC%80%E5%90%AF-TXE-%E7%9A%84%E5%BF%85%E8%A6%81%E6%80%A7"><span class="toc-number">3.1.</span> <span class="toc-text">2.1 先 Push 后开启 TXE 的必要性</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#3-%E4%BC%AA%E4%BB%A3%E7%A0%81"><span class="toc-number">4.</span> <span class="toc-text">3. 伪代码</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#4-TC-%E4%B8%AD%E6%96%AD%E7%9A%84%E9%80%82%E7%94%A8%E5%9C%BA%E6%99%AF"><span class="toc-number">5.</span> <span class="toc-text">4. TC 中断的适用场景</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#5-%E9%80%9F%E6%9F%A5"><span class="toc-number">6.</span> <span class="toc-text">5. 速查</span></a></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/" title="USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制">USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制</a><time datetime="2026-12-28T02:00:00.000Z" title="发表于 2026-12-28 10:00:00">2026-12-28</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/27/knowledge/embedded/mt7621-openwrt-local-feed-and-package-build/" title="OpenWrt 本地 Feed 接入与软件包编译——以 HLK-7621A 显示插件为例"><img src="/img/linux.jpg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="OpenWrt 本地 Feed 接入与软件包编译——以 HLK-7621A 显示插件为例"/></a><div class="content"><a class="title" href="/2026/12/27/knowledge/embedded/mt7621-openwrt-local-feed-and-package-build/" title="OpenWrt 本地 Feed 接入与软件包编译——以 HLK-7621A 显示插件为例">OpenWrt 本地 Feed 接入与软件包编译——以 HLK-7621A 显示插件为例</a><time datetime="2026-12-27T08:30:00.000Z" title="发表于 2026-12-27 16:30:00">2026-12-27</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/12/16/knowledge/embedded/cortex-m0plus-ota-bootloader/" title="Cortex-M0+ OTA 跳转详解与双分区配置">Cortex-M0+ OTA 跳转详解与双分区配置</a><time datetime="2026-12-16T02:00:00.000Z" title="发表于 2026-12-16 10:00:00">2026-12-16</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/" title="GNU Make 学习总结——从依赖规则到增量编译"><img src="/img/linux.jpg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="GNU Make 学习总结——从依赖规则到增量编译"/></a><div class="content"><a class="title" href="/2026/12/14/knowledge/embedded/mt7621-openwrt-makefile/" title="GNU Make 学习总结——从依赖规则到增量编译">GNU Make 学习总结——从依赖规则到增量编译</a><time datetime="2026-12-14T13:19:10.000Z" title="发表于 2026-12-14 21:19:10">2026-12-14</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-hlk-display-plugin-architecture/" title="MT7621 OpenWrt 外设接入——HLK-7621A 显示插件架构与 LuCI 配置"><img src="/img/linux.jpg" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="MT7621 OpenWrt 外设接入——HLK-7621A 显示插件架构与 LuCI 配置"/></a><div class="content"><a class="title" href="/2026/12/13/hlk_7621_kit/learning/mt7621-openwrt-hlk-display-plugin-architecture/" title="MT7621 OpenWrt 外设接入——HLK-7621A 显示插件架构与 LuCI 配置">MT7621 OpenWrt 外设接入——HLK-7621A 显示插件架构与 LuCI 配置</a><time datetime="2026-12-13T15:05:06.000Z" title="发表于 2026-12-13 23:05:06">2026-12-13</time></div></div></div></div></div></div></main><footer id="footer"><div id="footer-wrap"><div class="copyright">&copy;2023 - 2026 By yjrqz777</div><div class="framework-info"><span>框架 </span><a target="_blank" rel="noopener" href="https://hexo.io">Hexo</a><span class="footer-separator">|</span><span>主题 </span><a target="_blank" rel="noopener" href="https://github.com/jerryc127/hexo-theme-butterfly">Butterfly</a></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="浅色和深色模式转换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside_config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js"></script><script src="/js/main.js"></script><script src="https://cdn.jsdelivr.net/npm/@fancyapps/ui/dist/fancybox/fancybox.umd.min.js"></script><div class="js-pjax"><script>(() => {
+  const $mermaidWrap = document.querySelectorAll('#article-container .mermaid-wrap')
+  if ($mermaidWrap.length) {
+    window.runMermaid = () => {
+      window.loadMermaid = true
+      const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default'
+
+      Array.from($mermaidWrap).forEach((item, index) => {
+        const mermaidSrc = item.firstElementChild
+        const mermaidThemeConfig = '%%{init:{ \'theme\':\'' + theme + '\'}}%%\n'
+        const mermaidID = 'mermaid-' + index
+        const mermaidDefinition = mermaidThemeConfig + mermaidSrc.textContent
+        mermaid.mermaidAPI.render(mermaidID, mermaidDefinition, (svgCode) => {
+          mermaidSrc.insertAdjacentHTML('afterend', svgCode)
+        })
+      })
+    }
+
+    const loadMermaid = () => {
+      window.loadMermaid ? runMermaid() : getScript('https://cdn.jsdelivr.net/npm/mermaid@9.4.3/dist/mermaid.min.js').then(runMermaid)
+    }
+
+    window.pjax ? loadMermaid() : document.addEventListener('DOMContentLoaded', loadMermaid)
+  }
+})()</script></div><script id="click-heart" src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/dist/click-heart.min.js" async="async" mobile="true"></script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aplayer/dist/APlayer.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/aplayer/dist/APlayer.min.js"></script><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc/metingjs/dist/Meting.min.js"></script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script></div><!-- hexo injector body_end start --><script type="text/javascript">
+  (function () {
+    var nodes = document.querySelectorAll('pre.mermaid');
+    if (!nodes.length || window.__hexoMermaidLoaded) return;
+
+    window.__hexoMermaidLoaded = true;
+
+    function renderMermaid () {
+      if (!window.mermaid) return;
+
+      window.mermaid.initialize({"startOnLoad":false,"theme":"default"});
+
+      if (typeof window.mermaid.run === 'function') {
+        window.mermaid.run({ nodes: Array.prototype.slice.call(nodes) });
+      } else if (typeof window.mermaid.init === 'function') {
+        window.mermaid.init(undefined, nodes);
+      }
+    }
+
+    if (window.mermaid) {
+      renderMermaid();
+      return;
+    }
+
+    var script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/mermaid@9.4.3/dist/mermaid.min.js';
+    script.onload = renderMermaid;
+    document.head.appendChild(script);
+  })();
+</script><!-- hexo injector body_end end --></body></html>

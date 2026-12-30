@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang=zh>
+<head>
+    <!-- so meta -->
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="HandheldFriendly" content="True">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+    <meta name="description" content="厘清 TXE（发送数据寄存器空）与 TC（发送完成）两个中断源的差异，拆解&quot;主循环入队、开启 TXE 中断、ISR 发送单字节、队列空关闭中断&quot;的接力机制，说明入队与开启中断的先后顺序依据，以及 TC 中断的适用场景。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制">
+<meta property="og:url" content="http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/index.html">
+<meta property="og:site_name" content="YJRQZ777">
+<meta property="og:description" content="厘清 TXE（发送数据寄存器空）与 TC（发送完成）两个中断源的差异，拆解&quot;主循环入队、开启 TXE 中断、ISR 发送单字节、队列空关闭中断&quot;的接力机制，说明入队与开启中断的先后顺序依据，以及 TC 中断的适用场景。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-28T02:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-30T10:45:17.594Z">
+<meta property="article:author" content="yjrqz777">
+<meta property="article:tag" content="USART">
+<meta property="article:tag" content="串口">
+<meta property="article:tag" content="中断">
+<meta property="article:tag" content="TXE">
+<meta property="article:tag" content="TC">
+<meta property="article:tag" content="CH32">
+<meta property="article:tag" content="环形缓冲">
+<meta name="twitter:card" content="summary">
+    
+    
+      
+        
+          <link rel="shortcut icon" href="/cactus-theme/img/star.ico">
+        
+      
+      
+        
+          <link rel="icon" type="image/png" href="/cactus-theme/img/star.ico" sizes="192x192">
+        
+      
+      
+        
+          <link rel="apple-touch-icon" sizes="180x180" href="/cactus-theme/img/star.ico">
+        
+      
+    
+    <!-- title -->
+    <title>USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制</title>
+    <!-- async scripts -->
+    <!-- Google Analytics -->
+
+
+    <!-- Umami Analytics -->
+
+
+    <!-- styles -->
+    
+<link rel="stylesheet" href="/cactus-theme/css/style.css">
+
+    <!-- persian styles -->
+    
+    <!-- rss -->
+    
+    
+	<!-- mathjax -->
+	
+<meta name="generator" content="Hexo 6.3.0"></head>
+
+<body class="max-width mx-auto px3 ltr">
+    
+      <div id="header-post">
+  <a id="menu-icon" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="menu-icon-tablet" href="#" aria-label="目录"><i class="fa-solid fa-bars fa-lg"></i></a>
+  <a id="top-icon-tablet" href="#" aria-label="顶部" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');" style="display:none;"><i class="fa-solid fa-chevron-up fa-lg"></i></a>
+  <span id="menu">
+    <span id="nav">
+      <ul>
+        <!--
+       --><li><a href="/cactus-theme/">首页</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/about/">关于</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/archives/">归档</a></li><!--
+     --><!--
+       --><li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li><!--
+     -->
+      </ul>
+    </span>
+    <br/>
+    <span id="actions">
+      <ul>
+        
+        
+        <li><a class="icon" aria-label="下一篇" href="/cactus-theme/2026/12/27/knowledge/embedded/mt7621-openwrt-local-feed-and-package-build/"><i class="fa-solid fa-chevron-right" aria-hidden="true" onmouseover="$('#i-next').toggle();" onmouseout="$('#i-next').toggle();"></i></a></li>
+        
+        <li><a class="icon" aria-label="返回顶部" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up" aria-hidden="true" onmouseover="$('#i-top').toggle();" onmouseout="$('#i-top').toggle();"></i></a></li>
+        <li><a class="icon" aria-label="分享文章" href="#"><i class="fa-solid fa-share-alt" aria-hidden="true" onmouseover="$('#i-share').toggle();" onmouseout="$('#i-share').toggle();" onclick="$('#share').toggle();return false;"></i></a></li>
+      </ul>
+      <span id="i-prev" class="info" style="display:none;">上一篇</span>
+      <span id="i-next" class="info" style="display:none;">下一篇</span>
+      <span id="i-top" class="info" style="display:none;">返回顶部</span>
+      <span id="i-share" class="info" style="display:none;">分享文章</span>
+    </span>
+    <br/>
+    <div id="share" style="display: none">
+      <ul>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.facebook.com/sharer.php?u=http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/"><i class="fab fa-facebook " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://twitter.com/share?url=http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/&text=USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制"><i class="fab fa-twitter " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.linkedin.com/shareArticle?url=http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/&title=USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制"><i class="fab fa-linkedin " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://pinterest.com/pin/create/bookmarklet/?url=http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/&is_video=false&description=USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制"><i class="fab fa-pinterest " aria-hidden="true"></i></a></li>
+  <li><a class="icon" href="mailto:?subject=USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制&body=Check out this article: http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/"><i class="fa-solid fa-envelope " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://getpocket.com/save?url=http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/&title=USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制"><i class="fab fa-get-pocket " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://reddit.com/submit?url=http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/&title=USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制"><i class="fab fa-reddit " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.stumbleupon.com/submit?url=http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/&title=USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制"><i class="fab fa-stumbleupon " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://digg.com/submit?url=http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/&title=USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制"><i class="fab fa-digg " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.tumblr.com/share/link?url=http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/&name=USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制&description=&lt;h2 id=&#34;结论速览&#34;&gt;&lt;a href=&#34;#结论速览&#34; class=&#34;headerlink&#34; title=&#34;结论速览&#34;&gt;&lt;/a&gt;结论速览&lt;/h2&gt;&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;TXE&lt;/strong&gt;（Transmit Data Register Empty）在 &lt;code&gt;DATAR&lt;/code&gt; 中的数据被硬件取走、寄存器可以写入下一字节时置位；&lt;strong&gt;TC&lt;/strong&gt;（Transmission Complete）在最后一帧完全移出到线上之后置位。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;连续流式发送使用 TXE&lt;/strong&gt;：ISR 每次进入写入一个字节，硬件发送完成后自动再次置位 TXE，字节依次发出，ISR 内不需要 &lt;code&gt;while&lt;/code&gt; 等待。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;确认发送结束使用 TC&lt;/strong&gt;：关闭串口、切换 RS485 收发方向、进入低功耗之前才需要；普通日志串口通常不开启 TC 中断。&lt;/li&gt;
+&lt;li&gt;生产者必须”&lt;strong&gt;先 Push 成功，再开启 TXE&lt;/strong&gt;“，ISR 必须”&lt;strong&gt;队列空时先关闭 TXE，再退出&lt;/strong&gt;“。顺序相反会产生”字节留在 ring 中但中断已关闭”的数据丢失窗口。&lt;/li&gt;
+&lt;li&gt;TXE 中断内&lt;strong&gt;不需要&lt;/strong&gt;调用 &lt;code&gt;USART_ClearITPendingBit&lt;/code&gt;：写 &lt;code&gt;DATAR&lt;/code&gt; 本身就是清除 TXE 的方式（CH32 库对 TXE 也没有对应的清除函数）。&lt;/li&gt;
+&lt;/ul&gt;"><i class="fab fa-tumblr " aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://news.ycombinator.com/submitlink?u=http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/&t=USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制"><i class="fab fa-hacker-news " aria-hidden="true"></i></a></li>
+</ul>
+
+    </div>
+    
+    
+      <div id="toc">
+        <ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%BB%93%E8%AE%BA%E9%80%9F%E8%A7%88"><span class="toc-number">1.</span> <span class="toc-text">结论速览</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#1-TXE-%E5%92%8C-TC-%E7%9A%84%E5%8C%BA%E5%88%AB"><span class="toc-number">2.</span> <span class="toc-text">1. TXE 和 TC 的区别</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#2-%E4%B8%AD%E6%96%AD%E6%8E%A5%E5%8A%9B%E5%8F%91%E9%80%81%E7%9A%84%E5%AE%8C%E6%95%B4%E6%9C%BA%E5%88%B6"><span class="toc-number">3.</span> <span class="toc-text">2. 中断接力发送的完整机制</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#2-1-%E5%85%88-Push-%E5%90%8E%E5%BC%80%E5%90%AF-TXE-%E7%9A%84%E5%BF%85%E8%A6%81%E6%80%A7"><span class="toc-number">3.1.</span> <span class="toc-text">2.1 先 Push 后开启 TXE 的必要性</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#3-%E4%BC%AA%E4%BB%A3%E7%A0%81"><span class="toc-number">4.</span> <span class="toc-text">3. 伪代码</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#4-TC-%E4%B8%AD%E6%96%AD%E7%9A%84%E9%80%82%E7%94%A8%E5%9C%BA%E6%99%AF"><span class="toc-number">5.</span> <span class="toc-text">4. TC 中断的适用场景</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#5-%E9%80%9F%E6%9F%A5"><span class="toc-number">6.</span> <span class="toc-text">5. 速查</span></a></li></ol>
+      </div>
+    
+  </span>
+</div>
+
+    
+    <div class="content index py4 ">
+        
+        <article class="post h-entry" itemscope itemtype="http://schema.org/BlogPosting">
+  <header>
+    
+    <h1 class="posttitle p-name" itemprop="name headline">
+        USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制
+    </h1>
+
+
+
+    <div class="meta">
+      <span class="author p-author h-card" itemprop="author" itemscope itemtype="http://schema.org/Person">
+        <span class="p-name" itemprop="name">yjrqz777</span>
+      </span>
+      
+    <div class="postdate">
+      
+        <time datetime="2026-12-28T02:00:00.000Z" class="dt-published" itemprop="datePublished">2026-12-28</time>
+        
+      
+    </div>
+
+
+      
+    <div class="article-category">
+        <i class="fa-solid fa-archive"></i>
+        <a class="category-link" href="/cactus-theme/categories/%E5%B5%8C%E5%85%A5%E5%BC%8F/">嵌入式</a>
+    </div>
+
+
+      
+    <div class="article-tag">
+        <i class="fa-solid fa-tag"></i>
+        <a class="p-category" href="/cactus-theme/tags/CH32/" rel="tag">CH32</a>, <a class="p-category" href="/cactus-theme/tags/TC/" rel="tag">TC</a>, <a class="p-category" href="/cactus-theme/tags/TXE/" rel="tag">TXE</a>, <a class="p-category" href="/cactus-theme/tags/USART/" rel="tag">USART</a>, <a class="p-category" href="/cactus-theme/tags/%E4%B8%AD%E6%96%AD/" rel="tag">中断</a>, <a class="p-category" href="/cactus-theme/tags/%E4%B8%B2%E5%8F%A3/" rel="tag">串口</a>, <a class="p-category" href="/cactus-theme/tags/%E7%8E%AF%E5%BD%A2%E7%BC%93%E5%86%B2/" rel="tag">环形缓冲</a>
+    </div>
+
+
+    </div>
+  </header>
+  
+
+  <div class="content e-content" itemprop="articleBody">
+    <h2 id="结论速览"><a href="#结论速览" class="headerlink" title="结论速览"></a>结论速览</h2><ul>
+<li><strong>TXE</strong>（Transmit Data Register Empty）在 <code>DATAR</code> 中的数据被硬件取走、寄存器可以写入下一字节时置位；<strong>TC</strong>（Transmission Complete）在最后一帧完全移出到线上之后置位。</li>
+<li><strong>连续流式发送使用 TXE</strong>：ISR 每次进入写入一个字节，硬件发送完成后自动再次置位 TXE，字节依次发出，ISR 内不需要 <code>while</code> 等待。</li>
+<li><strong>确认发送结束使用 TC</strong>：关闭串口、切换 RS485 收发方向、进入低功耗之前才需要；普通日志串口通常不开启 TC 中断。</li>
+<li>生产者必须”<strong>先 Push 成功，再开启 TXE</strong>“，ISR 必须”<strong>队列空时先关闭 TXE，再退出</strong>“。顺序相反会产生”字节留在 ring 中但中断已关闭”的数据丢失窗口。</li>
+<li>TXE 中断内<strong>不需要</strong>调用 <code>USART_ClearITPendingBit</code>：写 <code>DATAR</code> 本身就是清除 TXE 的方式（CH32 库对 TXE 也没有对应的清除函数）。</li>
+</ul>
+<span id="more"></span>
+
+<h2 id="1-TXE-和-TC-的区别"><a href="#1-TXE-和-TC-的区别" class="headerlink" title="1. TXE 和 TC 的区别"></a>1. TXE 和 TC 的区别</h2><table>
+<thead>
+<tr>
+<th></th>
+<th><code>USART_IT_TXE</code></th>
+<th><code>USART_IT_TC</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>全称</td>
+<td>Transmit Data Register <strong>Empty</strong>，发送数据寄存器空</td>
+<td>Transmission <strong>Complete</strong>，发送完成</td>
+</tr>
+<tr>
+<td>何时置位</td>
+<td><code>DATAR</code> 中的数据被硬件取走、DR 再次为空，可以写入下一字节</td>
+<td>最后一帧（起始位 + 8 数据位 + 停止位）全部从移位寄存器移出到线上之后</td>
+</tr>
+<tr>
+<td>用在哪</td>
+<td><strong>连续流式发送</strong>：每次进入 ISR 写入一个字节，硬件自动再次置位并触发下一次 ISR，字节依次发出</td>
+<td><strong>确认发送结束</strong>的时刻：关闭串口、切换 RS485 方向、进入低功耗之前</td>
+</tr>
+<tr>
+<td>复位初值</td>
+<td>通常为 1（DR 本为空）</td>
+<td>通常也为 1（线上没有数据在发送）</td>
+</tr>
+<tr>
+<td>怎么清</td>
+<td>向 <code>DATAR</code> 写入一个字节时自动清除</td>
+<td>读取 <code>STATR</code> 再写入 <code>DATAR</code>，或使用库函数 <code>USART_ClearITPendingBit</code></td>
+</tr>
+</tbody></table>
+<p>两者的语义区分：<strong>TXE 表示数据寄存器可以接收下一字节，TC 表示最后一个字节已完全移出发送线</strong>。</p>
+<p>因此，驱动连续发送使用的是 <strong>TXE</strong>，不是 TC。日志串口场景通常不开启 TC 中断。</p>
+<h2 id="2-中断接力发送的完整机制"><a href="#2-中断接力发送的完整机制" class="headerlink" title="2. 中断接力发送的完整机制"></a>2. 中断接力发送的完整机制</h2><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line">主循环：BspUartSendBuf/_write</span><br><span class="line">   └─ RingBufPush(数据) 成功 ──▶ USART_ITConfig(USART1, USART_IT_TXE, ENABLE)</span><br><span class="line">                                        │  (TXE=1 且 TXEIE=1，立即 pending)</span><br><span class="line">                                        ▼</span><br><span class="line">                         USART1_IRQHandler</span><br><span class="line">                            ├─ PopByte 取到数据</span><br><span class="line">                            │    ├─ 是 → USART_SendData(USART1, byte)   // 写 DR 清 TXE</span><br><span class="line">                            │    │        return                        // 退出</span><br><span class="line">                            │    │        ↓ 硬件将字节移入移位寄存器，DR 再次变空</span><br><span class="line">                            │    │        TXE 再次置 1 ──▶ 再次进入 ISR</span><br><span class="line">                            │    └─ 否（ring 为空）→ USART_ITConfig(TXE, DISABLE)</span><br><span class="line">                            │                       return            // 停止，不再进入</span><br></pre></td></tr></table></figure>
+
+<p>要点：</p>
+<ul>
+<li><strong>ISR 每次只发送一个字节</strong>，硬件负责在字节移入移位寄存器后再次置位 TXE 并触发中断，不需要在 ISR 内 <code>while</code> 循环。</li>
+<li><strong>ring 为空时必须关闭 TXE</strong>，否则 TXE 一直为 1、TXEIE 一直为 1，形成中断风暴，主循环无法继续执行。</li>
+<li>生产者顺序必须是”<strong>先 Push 成功，再开启 TXE</strong>“（与 <code>BspUartSendByte</code> 中的实现一致）；ISR 的顺序是”<strong>队列空时先关闭 TXE，再退出</strong>“。两者组合后，单核下中断延迟与抢占交错均安全，不会出现”字节留在 ring 中但中断被关闭”的情况。</li>
+<li>TXE 中断内不需要调用 <code>USART_ClearITPendingBit</code>：写 <code>DATAR</code> 本身就是清除 TXE 的方式（CH32 库对 TXE 也没有对应的清除函数）。</li>
+</ul>
+<h3 id="2-1-先-Push-后开启-TXE-的必要性"><a href="#2-1-先-Push-后开启-TXE-的必要性" class="headerlink" title="2.1 先 Push 后开启 TXE 的必要性"></a>2.1 先 Push 后开启 TXE 的必要性</h3><p>TXE 的复位初值为 <strong>1</strong>，即只要 <code>TXEIE=1</code>，中断条件立即成立。若顺序相反：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">主循环：USART_ITConfig(TXE, ENABLE)   // ring 为空，TXE=1，中断立即 pending</span><br><span class="line">         ── 尚未 Push ──▶ ISR 抢占</span><br><span class="line">                            ├─ PopByte → 空</span><br><span class="line">                            └─ DISABLE TXE</span><br><span class="line">主循环：RingBufPush(数据) 成功        // 字节进入 ring，但 TXE 中断已关闭</span><br><span class="line">         // 结果：字节留在 ring 中，不会发出</span><br></pre></td></tr></table></figure>
+
+<p>按”先 Push 后开启”的顺序，ISR 入口时 ring 中至少已有刚推入的字节，不存在”中断开启但队列为空”的窗口。ISR 关闭中断时若 ring 恰好为空，主循环在 ISR 之后才恢复执行，下一次调用会重新 Push 并开启中断。单核上 ISR 不会被主循环抢占，因此该顺序构成完整的同步协议。</p>
+<h2 id="3-伪代码"><a href="#3-伪代码" class="headerlink" title="3. 伪代码"></a>3. 伪代码</h2><figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">void</span> <span class="title function_">USART1_IRQHandler</span><span class="params">(<span class="type">void</span>)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="keyword">if</span> (USART_GetITStatus(USART1, USART_IT_TXE) == SET) &#123;</span><br><span class="line">        <span class="type">uint8_t</span> u8Byte;</span><br><span class="line">        <span class="keyword">if</span> (RingBufPopByte(&amp;s_tRingBufTx, &amp;u8Byte)) &#123;</span><br><span class="line">            USART_SendData(USART1, u8Byte);          <span class="comment">/* 写 DR，清 TXE，字节开始移出 */</span></span><br><span class="line">        &#125; <span class="keyword">else</span> &#123;</span><br><span class="line">            USART_ITConfig(USART1, USART_IT_TXE, DISABLE);  <span class="comment">/* 队列空：关闭 TXE 中断 */</span></span><br><span class="line">        &#125;</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<h2 id="4-TC-中断的适用场景"><a href="#4-TC-中断的适用场景" class="headerlink" title="4. TC 中断的适用场景"></a>4. TC 中断的适用场景</h2><p>TC 中断适用于”<strong>最后一字节彻底移出发送线时需要执行动作</strong>“的场景：</p>
+<ul>
+<li><strong>RS485 方向切换</strong>：TXE 仅说明数据已被搬入移位寄存器，此时立即将收发器从发送切换到接收，最后几帧会被截断。正确做法是在 TXE 取不到数据时调用 <code>USART_ITConfig(USART1, USART_IT_TC, ENABLE)</code>，在 TC ISR 中切换方向后关闭 TC。</li>
+<li><strong>关闭串口或进入低功耗</strong>：确认线上没有残留数据后再断电或关闭外设。</li>
+<li><strong>将一串数据作为一个发送完成事件</strong>：例如通知上层回调。</li>
+</ul>
+<p>仅向 H2 排针输出日志时不需要 TC 中断，日志最后几帧的尾部位宽丢失不影响使用，只需通过 TXE 送出字节流。</p>
+<h2 id="5-速查"><a href="#5-速查" class="headerlink" title="5. 速查"></a>5. 速查</h2><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>连续发送应开启的中断</td>
+<td><code>USART_IT_TXE</code></td>
+</tr>
+<tr>
+<td>TXE 的清除方式</td>
+<td>向 <code>DATAR</code> 写入一个字节，硬件自动清除</td>
+</tr>
+<tr>
+<td>TC 的清除方式</td>
+<td>读取 <code>STATR</code> 再写入 <code>DATAR</code>，或 <code>USART_ClearITPendingBit</code></td>
+</tr>
+<tr>
+<td>ISR 内是否需要循环</td>
+<td>不需要，每次中断只写入一个字节</td>
+</tr>
+<tr>
+<td>队列为空时的处理</td>
+<td>立即调用 <code>USART_ITConfig(..., TXE, DISABLE)</code>，避免中断风暴</td>
+</tr>
+<tr>
+<td>Push 与开启 TXE 的顺序</td>
+<td>先 Push 成功，再开启 TXE</td>
+</tr>
+<tr>
+<td>需要 TC 的场景</td>
+<td>RS485 切换方向、关闭串口、进入低功耗等确认发送结束的时刻</td>
+</tr>
+</tbody></table>
+
+  </div>
+</article>
+
+
+
+        
+          <div id="footer-post-container">
+  <div id="footer-post">
+
+    <div id="nav-footer" style="display: none">
+      <ul>
+        
+          <li><a href="/cactus-theme/">首页</a></li>
+        
+          <li><a href="/cactus-theme/about/">关于</a></li>
+        
+          <li><a href="/cactus-theme/archives/">归档</a></li>
+        
+          <li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li>
+        
+      </ul>
+    </div>
+
+    
+    
+      <div id="toc-footer" style="display: none">
+        <ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%BB%93%E8%AE%BA%E9%80%9F%E8%A7%88"><span class="toc-number">1.</span> <span class="toc-text">结论速览</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#1-TXE-%E5%92%8C-TC-%E7%9A%84%E5%8C%BA%E5%88%AB"><span class="toc-number">2.</span> <span class="toc-text">1. TXE 和 TC 的区别</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#2-%E4%B8%AD%E6%96%AD%E6%8E%A5%E5%8A%9B%E5%8F%91%E9%80%81%E7%9A%84%E5%AE%8C%E6%95%B4%E6%9C%BA%E5%88%B6"><span class="toc-number">3.</span> <span class="toc-text">2. 中断接力发送的完整机制</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#2-1-%E5%85%88-Push-%E5%90%8E%E5%BC%80%E5%90%AF-TXE-%E7%9A%84%E5%BF%85%E8%A6%81%E6%80%A7"><span class="toc-number">3.1.</span> <span class="toc-text">2.1 先 Push 后开启 TXE 的必要性</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#3-%E4%BC%AA%E4%BB%A3%E7%A0%81"><span class="toc-number">4.</span> <span class="toc-text">3. 伪代码</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#4-TC-%E4%B8%AD%E6%96%AD%E7%9A%84%E9%80%82%E7%94%A8%E5%9C%BA%E6%99%AF"><span class="toc-number">5.</span> <span class="toc-text">4. TC 中断的适用场景</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#5-%E9%80%9F%E6%9F%A5"><span class="toc-number">6.</span> <span class="toc-text">5. 速查</span></a></li></ol>
+      </div>
+    
+
+    <div id="share-footer" style="display: none">
+      <ul>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.facebook.com/sharer.php?u=http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/"><i class="fab fa-facebook fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://twitter.com/share?url=http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/&text=USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制"><i class="fab fa-twitter fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.linkedin.com/shareArticle?url=http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/&title=USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制"><i class="fab fa-linkedin fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://pinterest.com/pin/create/bookmarklet/?url=http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/&is_video=false&description=USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制"><i class="fab fa-pinterest fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" href="mailto:?subject=USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制&body=Check out this article: http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/"><i class="fa-solid fa-envelope fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://getpocket.com/save?url=http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/&title=USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制"><i class="fab fa-get-pocket fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://reddit.com/submit?url=http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/&title=USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制"><i class="fab fa-reddit fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.stumbleupon.com/submit?url=http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/&title=USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制"><i class="fab fa-stumbleupon fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://digg.com/submit?url=http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/&title=USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制"><i class="fab fa-digg fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="http://www.tumblr.com/share/link?url=http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/&name=USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制&description=&lt;h2 id=&#34;结论速览&#34;&gt;&lt;a href=&#34;#结论速览&#34; class=&#34;headerlink&#34; title=&#34;结论速览&#34;&gt;&lt;/a&gt;结论速览&lt;/h2&gt;&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;TXE&lt;/strong&gt;（Transmit Data Register Empty）在 &lt;code&gt;DATAR&lt;/code&gt; 中的数据被硬件取走、寄存器可以写入下一字节时置位；&lt;strong&gt;TC&lt;/strong&gt;（Transmission Complete）在最后一帧完全移出到线上之后置位。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;连续流式发送使用 TXE&lt;/strong&gt;：ISR 每次进入写入一个字节，硬件发送完成后自动再次置位 TXE，字节依次发出，ISR 内不需要 &lt;code&gt;while&lt;/code&gt; 等待。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;确认发送结束使用 TC&lt;/strong&gt;：关闭串口、切换 RS485 收发方向、进入低功耗之前才需要；普通日志串口通常不开启 TC 中断。&lt;/li&gt;
+&lt;li&gt;生产者必须”&lt;strong&gt;先 Push 成功，再开启 TXE&lt;/strong&gt;“，ISR 必须”&lt;strong&gt;队列空时先关闭 TXE，再退出&lt;/strong&gt;“。顺序相反会产生”字节留在 ring 中但中断已关闭”的数据丢失窗口。&lt;/li&gt;
+&lt;li&gt;TXE 中断内&lt;strong&gt;不需要&lt;/strong&gt;调用 &lt;code&gt;USART_ClearITPendingBit&lt;/code&gt;：写 &lt;code&gt;DATAR&lt;/code&gt; 本身就是清除 TXE 的方式（CH32 库对 TXE 也没有对应的清除函数）。&lt;/li&gt;
+&lt;/ul&gt;"><i class="fab fa-tumblr fa-lg" aria-hidden="true"></i></a></li>
+  <li><a class="icon" target="_blank" rel="noopener" href="https://news.ycombinator.com/submitlink?u=http://example.com/2026/12/28/knowledge/embedded/ch32-usart-txe-tc-tx-interrupt/&t=USART 发送中断：TXE 与 TC 的区别，以及中断接力发送机制"><i class="fab fa-hacker-news fa-lg" aria-hidden="true"></i></a></li>
+</ul>
+
+    </div>
+
+    <div id="actions-footer">
+        <a id="menu" class="icon" href="#" onclick="$('#nav-footer').toggle();return false;"><i class="fa-solid fa-bars fa-lg" aria-hidden="true"></i> 菜单</a>
+        
+          <a id="toc" class="icon" href="#" onclick="$('#toc-footer').toggle();return false;"><i class="fa-solid fa-list fa-lg" aria-hidden="true"></i> 目录</a>
+        
+        <a id="share" class="icon" href="#" onclick="$('#share-footer').toggle();return false;"><i class="fa-solid fa-share-alt fa-lg" aria-hidden="true"></i> 分享</a>
+        <a id="top" style="display:none" class="icon" href="#" onclick="$('html, body').animate({ scrollTop: 0 }, 'fast');"><i class="fa-solid fa-chevron-up fa-lg" aria-hidden="true"></i> 返回顶部</a>
+    </div>
+
+  </div>
+</div>
+
+        
+        <footer id="footer">
+  <div class="footer-left">
+    Copyright &copy;
+    
+    
+    2016-2026
+    yjrqz777
+  </div>
+  <div class="footer-right">
+    <nav>
+      <ul>
+        <!--
+       --><li><a href="/cactus-theme/">首页</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/about/">关于</a></li><!--
+     --><!--
+       --><li><a href="/cactus-theme/archives/">归档</a></li><!--
+     --><!--
+       --><li><a target="_blank" rel="noopener" href="https://github.com/yjrqz777">项目</a></li><!--
+     -->
+      </ul>
+    </nav>
+  </div>
+</footer>
+
+    </div>
+    <!-- styles -->
+
+
+
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" onload="this.onload=null;this.rel='stylesheet'"/>
+
+
+    <!-- jquery -->
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" crossorigin="anonymous"></script>
+
+
+
+
+<!-- clipboard -->
+
+  
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/clipboard.js/2.0.7/clipboard.min.js" crossorigin="anonymous"></script>
+  
+  <script type="text/javascript">
+  $(function() {
+    // copy-btn HTML
+    var btn = "<span class=\"btn-copy tooltipped tooltipped-sw\" aria-label=\"复制到粘贴板！\">";
+    btn += '<i class="fa-regular fa-clone"></i>';
+    btn += '</span>';
+    // mount it!
+    $(".highlight table").before(btn);
+    var clip = new ClipboardJS('.btn-copy', {
+      text: function(trigger) {
+        return Array.from(trigger.nextElementSibling.querySelectorAll('.code')).reduce((str,it)=>str+it.innerText+'\n','')
+      }
+    });
+    clip.on('success', function(e) {
+      e.trigger.setAttribute('aria-label', "复制成功！");
+      e.clearSelection();
+    })
+  })
+  </script>
+
+
+<script src="/cactus-theme/js/main.js"></script>
+
+<!-- search -->
+
+<!-- Baidu Analytics -->
+
+<!-- Cloudflare Analytics -->
+
+<!-- Disqus Comments -->
+
+<!-- utterances Comments -->
+
+
+<!-- hexo injector body_end start --><script type="text/javascript">
+  (function () {
+    var nodes = document.querySelectorAll('pre.mermaid');
+    if (!nodes.length || window.__hexoMermaidLoaded) return;
+
+    window.__hexoMermaidLoaded = true;
+
+    function renderMermaid () {
+      if (!window.mermaid) return;
+
+      window.mermaid.initialize({"startOnLoad":false,"theme":"default"});
+
+      if (typeof window.mermaid.run === 'function') {
+        window.mermaid.run({ nodes: Array.prototype.slice.call(nodes) });
+      } else if (typeof window.mermaid.init === 'function') {
+        window.mermaid.init(undefined, nodes);
+      }
+    }
+
+    if (window.mermaid) {
+      renderMermaid();
+      return;
+    }
+
+    var script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/mermaid@9.4.3/dist/mermaid.min.js';
+    script.onload = renderMermaid;
+    document.head.appendChild(script);
+  })();
+</script><!-- hexo injector body_end end --></body>
+</html>
